@@ -1,3 +1,4 @@
+import Lens from "./Lens";
 import Village from "./Village";
 import React, { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -180,9 +181,9 @@ function cloud(kind) {
     vec4 mv=modelViewMatrix*vec4(p,1.);
     v=tint*(.78+.22*sin(time*2.+position.x*1234.));
     ${kind === "tree" ? "v*=(1.-.31*smoothstep(.33,.5,p.y))*light*(.25+1.24*smoothstep(-.043,.06,mv.z+length(cameraPosition)))*(1.+.45*(1.-light));" : ""}
-    ${kind === "ground" ? "v*=smoothstep(0.,.21,reveal);" : ""}
+    ${kind === "ground" ? "v*=.37*smoothstep(0.,.21,reveal);" : ""}
     gl_Position=projectionMatrix*mv;
-    ${kind === "snow" ? "gl_Position=vec4(2.*p.x/aspect,2.*p.y,0.,1.);v*=1.-.92*smoothstep(.68,.85,gl_Position.y);" : ""}
+    ${kind === "snow" ? "gl_Position=vec4(2.*p.x/aspect,2.*p.y,0.,1.);v*=.18*(1.-.92*smoothstep(.68,.85,gl_Position.y));" : ""}
     gl_PointSize=max(1.4,diameter*scale)*2.65;
    }`,
       fragmentShader: `
@@ -214,46 +215,48 @@ export default function Tree({ state, items, snow, rotate }) {
     () => ["tree", "ground", "snow"].map(cloud),
     [],
   );
-  useFrame(({ size, gl, clock, camera, scene }, dt) => {
+  useFrame(({ size, gl, clock, camera }, dt) => {
     state.zoom = T.MathUtils.damp(state.zoom, state.target, 12, dt);
     const now = performance.now();
     state.start ??= now;
-    const duration = 7.6;
+    const duration = 8.4;
     const t = state.finished
       ? duration
       : Math.min(duration, (now - state.start) / 1000);
     const smooth = (from, to) => T.MathUtils.smoothstep(t, from, to);
     const { width: w, height: h } = size,
       target = layout(w, h);
-    const retreat = smooth(0, 3.18),
-      travel = smooth(3.02, 7.35);
-    const x = T.MathUtils.lerp(w * 0.5, target.x, travel);
-    const y = T.MathUtils.lerp(h * 0.49, target.y, travel);
-    // A descending arc: continue losing altitude through the widest shot.
+    // Separate descent from the dolly. Overlap the quintic curves so the
+    // camera keeps descending and turning as the dolly changes direction.
+    const ease = (a, b) => T.MathUtils.smootherstep(t, a, b);
+    const travel = ease(3.01, 8.35);
+    const x = T.MathUtils.lerp(w * 0.49, target.x, ease(2.2, 7.9));
+    const y = T.MathUtils.lerp(0.51 * h, target.y, ease(1.6, 7.9));
     const focal = h / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
     const endDistance = focal / target.s;
-    const distance =
-      T.MathUtils.lerp(
-        2.78 + retreat * Math.max(2.45, endDistance - 1.32),
-        endDistance,
-        travel,
-      ) / state.zoom;
+    const wide = Math.max(4.23, endDistance + 1.15);
     const altitude =
       T.MathUtils.lerp(
-        2.69 - 1.05 * smooth(0, 4.4),
+        2.32 - 0.27 * ease(-0.55, 4.2),
         endDistance * 0.085,
+        ease(1.4, 7.92),
+      ) / state.zoom;
+    const reach =
+      T.MathUtils.lerp(
+        1.19 + (wide - 1.19) * ease(-0.32, 4.42),
+        endDistance * Math.sqrt(1 - 0.085 ** 2),
         travel,
       ) / state.zoom;
-    const reach = Math.sqrt(distance ** 2 - altitude ** 2);
-    const yaw = -0.91 * (1 - smooth(-0.5, 6.65));
+    const distance = Math.hypot(reach, altitude);
+    const yaw = -0.63 * (1 - ease(-1.04, 7.98));
     camera.position.set(reach * Math.sin(yaw), altitude, reach * Math.cos(yaw));
     camera.lookAt(0, 0, 0);
-    scene.fog.density = (0.106 + 0.25 * travel) * state.zoom;
+    camera.userData.zoomFactor = state.zoom;
     camera.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h);
     camera.updateMatrixWorld();
     state.camera = camera;
     const k = focal / distance;
-    tree.material.uniforms.reveal.value = 0.43 + 0.57 * smooth(0.25, 4.88);
+    tree.material.uniforms.reveal.value = 0.52 + 0.48 * smooth(0.25, 4.88);
     ground.material.uniforms.reveal.value = tree.material.uniforms.reveal.value;
     if (rotate && !state.busy && !(state.pause > now))
       state.angle += Math.min(dt, 0.1) * 0.09;
@@ -263,15 +266,15 @@ export default function Tree({ state, items, snow, rotate }) {
       horizon.style.transform = "scale(" + (1 + travel * 0.09) + ")";
       const opacity = (selector, value) =>
         (document.querySelector(selector).style.opacity = value);
-      opacity(".veil", smooth(3.1, 6.2));
+      opacity("aside", 0.64 - 0.34 * smooth(6.7, 8.4));
       opacity("#shade", smooth(3.35, 6.4));
-      opacity("aside em", smooth(4.3, 5.3));
-      opacity("aside small", smooth(6.35, 7.45));
-      opacity("footer", smooth(6.19, 7.15));
-      document.querySelector("footer").inert = t < 6.38;
+      opacity("aside em", smooth(4.9, 5.9));
+      opacity("aside small", smooth(7.1, 8.2));
+      opacity("footer", smooth(6.95, 8.12));
+      document.querySelector("footer").inert = t < 7.25;
       for (const [selector, progress] of [
-        ["aside span", smooth(4.27, 6.21)],
-        ["aside b", smooth(5.26, 7.02)],
+        ["aside span", smooth(4.9, 6.96)],
+        ["aside b", smooth(5.89, 7.8)],
       ]) {
         const el = document.querySelector(selector);
         el.style.maskImage =
@@ -326,12 +329,14 @@ export default function Tree({ state, items, snow, rotate }) {
         ")";
       el.style.opacity =
         smooth(5.4 - o.t, 6.5 - o.t) * Math.max(0, Math.min(1, (z + 0.24) * 3));
-      el.style.pointerEvents = t < 7.25 || z < -0.24 ? "none" : "auto";
+      el.style.pointerEvents = t < 8.05 || z < -0.24 ? "none" : "auto";
     }
-  });
+  }, -2);
   return (
     <>
-      <Village />
+      <Lens>
+        <Village />
+      </Lens>
       <primitive
         object={flakes}
         visible={snow}
