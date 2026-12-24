@@ -5,7 +5,8 @@ import { createRoot } from "react-dom/client";
 import { Canvas } from "@react-three/fiber";
 import {
   TreePine,
-  RotateCcw, Snowflake,
+  RotateCcw,
+  Snowflake,
   Rotate3D,
   Maximize,
   Plus,
@@ -19,8 +20,8 @@ import "@fontsource/cormorant-garamond/latin-400-italic.css";
 import Tree, { layout, radius } from "./Tree";
 import "./style.css";
 
-import {Jewels,Ball,names} from "./Ornaments"
-import "@fontsource/great-vibes/latin-400.css"
+import { Jewels, Ball, names } from "./Ornaments";
+import "@fontsource/great-vibes/latin-400.css";
 const key = "tree-wishes-v1";
 const defaults = Array.from({ length: 32 }, (_, i) => ({
   id: "ball" + i,
@@ -36,7 +37,8 @@ const defaults = Array.from({ length: 32 }, (_, i) => ({
 }));
 function App() {
   const state = useRef({
-    finished:matchMedia("(prefers-reduced-motion: reduce)").matches, angle: 0,
+    finished: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    angle: 0,
     zoom: 1,
     target: 1,
     touches: new Map(),
@@ -94,30 +96,35 @@ function App() {
       setPending(false);
     }
   }
-  async function replay(){
-    if(state.restarting||state.busy||pending)return
-    state.restarting=true
-    const root=document.getElementById("root")
-    const curtain=root.animate([{opacity:1},{opacity:0}],{duration:270,fill:"forwards"})
-    await curtain.finished
-    state.finished=false
-    state.start=null
-    state.angle=0
-    state.target=state.zoom=1
+  async function replay() {
+    if (state.restarting || state.busy || pending) return;
+    state.restarting = true;
+    const root = document.getElementById("root");
+    const curtain = root.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 270,
+      fill: "forwards",
+    });
+    await curtain.finished;
+    state.finished = false;
+    state.start = null;
+    state.angle = 0;
+    state.target = state.zoom = 1;
     // Keep the old frame covered until the reset camera has rendered.
-    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
-    curtain.reverse()
-    await curtain.finished
-    curtain.cancel()
-    state.restarting=false
+    await new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
+    curtain.reverse();
+    await curtain.finished;
+    curtain.cancel();
+    state.restarting = false;
   }
   function add(c = 0, t = 0.36 + Math.random() * 0.5, a = 0) {
-    state.finished=true;
+    state.finished = true;
     state.busy = true;
     setEdit({ c, t, a: a - state.angle, msg: "", id: "wish" + Date.now() });
   }
   function zoom(f) {
-    state.finished=true;
+    state.finished = true;
     state.target = Math.max(0.65, Math.min(1.8, state.target * f));
   }
   function distance() {
@@ -125,8 +132,8 @@ function App() {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
   function down(e, obj) {
-    state.finished=true;
-    if (pending||state.restarting) return;
+    state.finished = true;
+    if (pending || state.restarting) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     state.busy = true;
     state.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, obj });
@@ -191,7 +198,8 @@ function App() {
       <button
         type="button"
         key={c}
-        aria-label={names[c]} title={names[c]}
+        aria-label={names[c]}
+        title={names[c]}
         className={edit?.c === c ? "selected" : ""}
         {...(edit
           ? { onClick: () => setEdit({ ...edit, c }) }
@@ -223,13 +231,14 @@ function App() {
           <Tree {...{ items, state, snow, rotate }} />
         </Canvas>
       </main>
-      <Jewels/>
+      <Jewels />
       <header>
-
         <strong>
           <TreePine /> 星愿圣诞树
         </strong>
-        <button title="重播开场" onClick={replay}><RotateCcw/></button>
+        <button title="重播开场" onClick={replay}>
+          <RotateCcw />
+        </button>
         <button title="飘雪" aria-pressed={snow} onClick={() => setSnow(!snow)}>
           <Snowflake />
         </button>

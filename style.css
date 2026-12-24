@@ -307,7 +307,7 @@ small {
 }
 header button {
   border-color: #fff2;
-  background: #ffffff05;
+  background: #0c1024bf;
 }
 section {
   background: #171527ab;
@@ -482,27 +482,111 @@ footer p {
     padding: 0 7px;
   }
 }
-.jewel,.orb .jewel{width:34px;height:37px;flex:none;filter:drop-shadow(0 2px 3px #10061fba);transition:scale .3s,rotate .3s;pointer-events:none}
-.orb .jewel{position:absolute;left:-17px;top:-19px}
-button:hover .jewel,.selected .jewel{scale:1.19;rotate:9deg}
-.orb .lucide-mail{filter:drop-shadow(0 1px 2px #310000);background:#35245090}
-#star,.orb,footer,aside em,aside small{opacity:0}
-aside span,aside b{display:inline-block;mask-image:linear-gradient(transparent,transparent);padding:.22em .32em;margin:-.22em -.32em}
-aside{font:clamp(60px,min(9vw,15vh),164px)/.94 'Great Vibes';top:24%;left:9%;width:26%}
-aside b{font-style:normal;color:#ffdaab}
-aside small{margin-top:4vh}
-aside em{margin-bottom:4vh}
-.horizon{transform-origin:50% 70%}
-main{overflow:hidden}
-@media(max-width:759px){
- aside{top:10%;left:0;width:100%;font-size:min(14vw,6.3vh)}
- aside br+*{margin-left:-.2em}
- section .jewel{width:min(8.1vw,33px)}
- header{gap:3px}
- header button{width:33px;height:33px}
+.jewel,
+.orb .jewel {
+  width: 34px;
+  height: 37px;
+  flex: none;
+  filter: drop-shadow(0 2px 3px #10061fba);
+  transition:
+    scale 0.3s,
+    rotate 0.3s;
+  pointer-events: none;
 }
-html{background:#060819}
-@media(max-width:759px){aside br+*{margin-left:-.09em}}
-.orb .jewel{filter:drop-shadow(0 1px 1.6px #1d0a32) drop-shadow(0 0 3px #15071870)}
-aside b{color:transparent;background:linear-gradient(158deg,#fff4d5 20%,#f2bc81 53%,#fff4da 65%,#efb376);background-clip:text}
-.ghost .jewel{scale:1.24;rotate:-9deg}
+.orb .jewel {
+  position: absolute;
+  left: -17px;
+  top: -19px;
+}
+button:hover .jewel,
+.selected .jewel {
+  scale: 1.19;
+  rotate: 9deg;
+}
+.orb .lucide-mail {
+  filter: drop-shadow(0 1px 2px #310000);
+  background: #35245090;
+}
+#star,
+.orb,
+footer,
+aside em,
+aside small {
+  opacity: 0;
+}
+aside span,
+aside b {
+  display: inline-block;
+  mask-image: linear-gradient(transparent, transparent);
+  padding: 0.22em 0.32em;
+  margin: -0.22em -0.32em;
+}
+aside {
+  font: clamp(60px, min(9vw, 15vh), 164px) / 0.94 "Great Vibes";
+  top: 24%;
+  left: 9%;
+  width: 26%;
+}
+aside b {
+  font-style: normal;
+  color: #ffdaab;
+}
+aside small {
+  margin-top: 4vh;
+}
+aside em {
+  margin-bottom: 4vh;
+}
+.horizon {
+  transform-origin: 50% 70%;
+}
+main {
+  overflow: hidden;
+}
+@media (max-width: 759px) {
+  aside {
+    top: 10%;
+    left: 0;
+    width: 100%;
+    font-size: min(14vw, 6.3vh);
+  }
+  aside br + * {
+    margin-left: -0.2em;
+  }
+  section .jewel {
+    width: min(8.1vw, 33px);
+  }
+  header {
+    gap: 3px;
+  }
+  header button {
+    width: 33px;
+    height: 33px;
+  }
+}
+html {
+  background: #060819;
+}
+@media (max-width: 759px) {
+  aside br + * {
+    margin-left: -0.09em;
+  }
+}
+.orb .jewel {
+  filter: drop-shadow(0 1px 1.6px #1d0a32) drop-shadow(0 0 3px #15071870);
+}
+aside b {
+  color: transparent;
+  background: linear-gradient(
+    158deg,
+    #fff4d5 20%,
+    #f2bc81 53%,
+    #fff4da 65%,
+    #efb376
+  );
+  background-clip: text;
+}
+.ghost .jewel {
+  scale: 1.24;
+  rotate: -9deg;
+}

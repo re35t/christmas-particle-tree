@@ -29,3 +29,11 @@ Interactive 3D particle Christmas tree with draggable ornaments and wishes.
 三轮独立评审见 docs/reviews。第一轮试验紫金色和分层枝条，第二轮引入山谷剪影，第三轮在树后压暗天光。最终保留第三轮的物体层次，缩小次要光点的绘制范围，限制像素比，并加强新挂饰定位。帧间隔来自 Chromium SwiftShader 截图期间的 requestAnimationFrame 样本，不能代表真机表现。
 
 GitHub Pages 构建从仓库 Actions 变量 VITE_SUPABASE_PUBLISHABLE_KEY 读取公开密钥。留空时使用本机模式。
+
+## 星光入场
+
+页面打开时，山谷、树身与雪花以不同速度靠近。粒子从底部旋起，双行题签逐字显现，树顶星点亮。右上角圆箭头可重播，点击或拖动场景、滚轮缩放可以提前进入交互。设备启用“减少动态效果”时默认直接展示完成画面，关闭自动旋转和飘雪。
+
+挂饰沿用数据库里的 c 字段和原有颜色索引。0 至 4 分别对应鎏金红球、金星、翡翠铃铛、冰晶雪花和玫瑰爱心。旧留言和位置不需要迁移。
+
+新一轮视觉评审见 docs/arrival。参考 [Three.js 动态粒子](https://threejs.org/examples/webgl_points_dynamic.html) 的逐点位移、[The Boat](https://www.awwwards.com/sites/the-boat) 的分层叙事和 [Codrops](https://tympanus.net/codrops/2019/01/17/interactive-particles-with-three-js/) 的时间驱动着色器。采用第三轮的生长前沿与重播时序。进一步在顶部减弱雪花、加深按钮底色，并在入场后跳过粒子生长计算。
