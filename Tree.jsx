@@ -1,5 +1,5 @@
 import Village from "./Village";
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 
@@ -197,12 +197,14 @@ function cloud(kind) {
       vec2 q=vec2(cos(a),abs(sin(a)))*r;
       float arm=min(q.y,abs(q.y-abs(q.x-.48))+.7*max(0.,.48-q.x));
       float ice=(1.-smoothstep(.028,.094,arm))*(1.-smoothstep(.66,.94,r));
-      gl_FragColor=vec4(v*(ice*.57+.16*exp(-3.*r*r)),0.);
+      vec3 c=v*(ice*.57+.16*exp(-3.*r*r));
+      gl_FragColor=vec4(c,min(1.,max(c.r,max(c.g,c.b))));
       return;
     }`
         : ""
     }
-    gl_FragColor=vec4(v*(exp(-r*r*25.)+.19*exp(-r*r*3.1)),0.);
+    vec3 c=v*(exp(-r*r*25.)+.19*exp(-r*r*3.1));
+    gl_FragColor=vec4(c,min(1.,max(c.r,max(c.g,c.b))));
    }`,
     }),
   );
@@ -214,7 +216,28 @@ export default function Tree({ state, items, snow, rotate }) {
     () => ["tree", "ground", "snow"].map(cloud),
     [],
   );
+  const domRef = useRef(null);
+  const orbRef = useRef(new Map());
+  useEffect(() => {
+    const map = new Map();
+    for (const o of items) {
+      const el = document.getElementById(o.id);
+      if (el) map.set(o.id, el);
+    }
+    orbRef.current = map;
+  }, [items]);
   useFrame(({ size, gl, clock, camera, scene }, dt) => {
+    const dom = (domRef.current ??= {
+      horizon: document.querySelector(".horizon"),
+      veil: document.querySelector(".veil"),
+      shade: document.getElementById("shade"),
+      star: document.getElementById("star"),
+      em: document.querySelector("aside em"),
+      small: document.querySelector("aside small"),
+      span: document.querySelector("aside span"),
+      b: document.querySelector("aside b"),
+      footer: document.querySelector("footer"),
+    });
     state.zoom = T.MathUtils.damp(state.zoom, state.target, 12, dt);
     const now = performance.now();
     state.start ??= now;
@@ -259,21 +282,17 @@ export default function Tree({ state, items, snow, rotate }) {
       state.angle += Math.min(dt, 0.1) * 0.09;
     const angle = state.angle;
     if (!state.settled || t < duration) {
-      const horizon = document.querySelector(".horizon");
-      horizon.style.transform = "scale(" + (1 + travel * 0.09) + ")";
-      const opacity = (selector, value) =>
-        (document.querySelector(selector).style.opacity = value);
-      opacity(".veil", smooth(3.1, 6.2));
-      opacity("#shade", smooth(3.35, 6.4));
-      opacity("aside em", smooth(4.3, 5.3));
-      opacity("aside small", smooth(6.35, 7.45));
-      opacity("footer", smooth(6.19, 7.15));
-      document.querySelector("footer").inert = t < 6.38;
-      for (const [selector, progress] of [
-        ["aside span", smooth(4.27, 6.21)],
-        ["aside b", smooth(5.26, 7.02)],
+      dom.horizon.style.transform = "scale(" + (1 + travel * 0.09) + ")";
+      dom.veil.style.opacity = smooth(3.1, 6.2);
+      dom.shade.style.opacity = smooth(3.35, 6.4);
+      dom.em.style.opacity = smooth(4.3, 5.3);
+      dom.small.style.opacity = smooth(6.35, 7.45);
+      dom.footer.style.opacity = smooth(6.19, 7.15);
+      dom.footer.inert = t < 6.38;
+      for (const [el, progress] of [
+        [dom.span, smooth(4.27, 6.21)],
+        [dom.b, smooth(5.26, 7.02)],
       ]) {
-        const el = document.querySelector(selector);
         el.style.maskImage =
           progress === 1
             ? "none"
@@ -296,9 +315,9 @@ export default function Tree({ state, items, snow, rotate }) {
         (p === flakes ? (w < 700 ? 0.66 : 0.89) : Math.max(0.43, k / 459));
       if (p !== flakes || snow) p.material.uniforms.time.value += dt;
     }
-    document.getElementById("shade").style.transform =
+    dom.shade.style.transform =
       "translate(" + x + "px," + y + "px) scale(" + k / 500 + ")";
-    const star = document.getElementById("star");
+    const star = dom.star;
     anchor.set(0, 0.53, 0).project(camera);
     star.style.opacity = smooth(4.04, 4.8);
     star.style.transform =
@@ -309,9 +328,14 @@ export default function Tree({ state, items, snow, rotate }) {
       "px) scale(" +
       (k / 490) * (1 + Math.exp(-(((t - 4.89) * 4) ** 2)) * 0.85) +
       ")";
+    const orbs = orbRef.current;
     for (const o of items) {
-      const el = document.getElementById(o.id);
-      if (!el) continue;
+      let el = orbs.get(o.id);
+      if (!el) {
+        el = document.getElementById(o.id);
+        if (!el) continue;
+        orbs.set(o.id, el);
+      }
       const a = o.a + angle,
         z = Math.cos(a - yaw),
         r = radius(o.t) * 1.01;

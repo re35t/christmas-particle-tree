@@ -212,9 +212,10 @@ function App() {
         <Horizon />
         <div id="shade" />
         <Canvas
-          gl={{ antialias: false }}
+          shadows
+          gl={{ antialias: true, powerPreference: "high-performance" }}
           camera={{ position: [0, 2.69, 0.7], fov: 34, near: 0.02, far: 35 }}
-          dpr={[1, 1.35]}
+          dpr={[1, 1.25]}
         >
           <Tree {...{ items, state, snow, rotate }} />
         </Canvas>
@@ -331,6 +332,7 @@ function App() {
           >
             <button
               type="button"
+              className="modal-close"
               disabled={pending}
               title="关闭"
               onClick={close}
@@ -338,7 +340,9 @@ function App() {
               <X />
             </button>
             <h2>{existing ? "圣诞祝福" : "写下心愿"}</h2>
-            {!existing && !locked(edit) && <div>{palette()}</div>}
+            {!existing && !locked(edit) && (
+              <div className="modal-palette">{palette()}</div>
+            )}
             <textarea
               readOnly={!!locked(edit) || pending}
               required
@@ -347,32 +351,42 @@ function App() {
               value={edit.msg}
               onChange={(e) => setEdit({ ...edit, msg: e.target.value })}
             />
-            <p>
-              {error ||
-                (pending
-                  ? "正在保存…"
-                  : locked(edit)
-                    ? edit.owner_id
-                      ? "来自另一位访客"
-                      : "圣诞树上的祝福"
-                    : configured && (!existing || edit.owner_id)
-                      ? "所有访客可见 · " + status
-                      : "心愿仅保存在当前浏览器")}
-            </p>
-            {existing && !locked(edit) && (
-              <button
-                type="button"
-                disabled={pending}
-                title="移除挂饰"
-                onClick={() => save(items.filter((o) => o.id !== edit.id))}
-              >
-                <Trash2 />
-              </button>
-            )}
+            <div className={locked(edit) ? "modal-meta is-locked" : "modal-meta"}>
+              <p className={error ? "modal-status is-error" : "modal-status"}>
+                {error ||
+                  (pending
+                    ? "正在保存…"
+                    : locked(edit)
+                      ? edit.owner_id
+                        ? "来自另一位访客"
+                        : "圣诞树上的祝福"
+                      : configured && (!existing || edit.owner_id)
+                        ? "所有访客可见 · " + status
+                        : "心愿仅保存在当前浏览器")}
+              </p>
+              {!locked(edit) && (
+                <span className="modal-count" aria-live="polite">
+                  {edit.msg.length}/120
+                </span>
+              )}
+            </div>
             {!locked(edit) && (
-              <button disabled={pending || !edit.msg.trim()} className="gold">
-                {existing ? "保存祝福" : "挂上圣诞树"}
-              </button>
+              <div className="modal-actions">
+                {existing && (
+                  <button
+                    type="button"
+                    className="modal-delete"
+                    disabled={pending}
+                    title="移除挂饰"
+                    onClick={() => save(items.filter((o) => o.id !== edit.id))}
+                  >
+                    <Trash2 />
+                  </button>
+                )}
+                <button disabled={pending || !edit.msg.trim()} className="gold">
+                  {existing ? "保存祝福" : "挂上圣诞树"}
+                </button>
+              </div>
             )}
           </form>
         )}
