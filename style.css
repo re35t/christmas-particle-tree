@@ -133,45 +133,6 @@ small {
   width: 12px;
   color: white;
 }
-i {
-  position: relative;
-  display: block;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: 50%;
-  box-shadow:
-    inset -2px -3px 5px #27071299,
-    inset 1px 1px 3px #fff9,
-    0 0 12px color-mix(in srgb, var(--color) 45%, transparent);
-  background:
-    radial-gradient(circle at 29% 23%, white, transparent 11%),
-    radial-gradient(circle at 40% 28%, #ffffff75, transparent 36%),
-    radial-gradient(circle at 55% 85%, var(--color), transparent 26%),
-    linear-gradient(165deg, var(--color) 46%, #0008), var(--color);
-  transition: scale 0.2s;
-}
-i:before {
-  content: "";
-  position: absolute;
-  width: 32%;
-  height: 17%;
-  top: -13%;
-  left: 34%;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #995c24, #ffeda8, #985c24);
-}
-.orb i {
-  width: 24px;
-  height: 24px;
-  position: absolute;
-  left: -12px;
-  top: -12px;
-}
-button:hover i,
-.selected i {
-  scale: 1.19;
-}
 .selected {
   outline: 1px solid;
 }
@@ -301,10 +262,7 @@ dialog p {
     padding: 0 11px;
     font-size: 13px;
   }
-  i {
-    width: 24px;
-    height: 24px;
-  }
+
   p {
     letter-spacing: 0.5px;
     margin-top: 9px;
@@ -356,10 +314,7 @@ section {
   border-color: #ffecd533;
   padding: 8px 10px 8px 16px;
 }
-section i {
-  width: 24px;
-  height: 24px;
-}
+
 .gold {
   background: linear-gradient(115deg, #fff1da, #edbc96);
 }
@@ -404,13 +359,7 @@ section {
     transparent
   );
 }
-.orb i {
-  filter: saturate(0.74);
-  box-shadow:
-    inset -3px -4px 7px #200929cc,
-    inset 1px 1px 3px #fff8,
-    0 2px 8px #060b23;
-}
+
 .orb:after {
   content: "";
   position: absolute;
@@ -532,4 +481,23 @@ footer p {
     font-size: 12px;
     padding: 0 7px;
   }
+}
+.jewel,.orb .jewel{width:34px;height:37px;flex:none;filter:drop-shadow(0 2px 3px #10061fba);transition:scale .3s,rotate .3s;pointer-events:none}
+.orb .jewel{position:absolute;left:-17px;top:-19px}
+button:hover .jewel,.selected .jewel{scale:1.19;rotate:9deg}
+.orb .lucide-mail{filter:drop-shadow(0 1px 2px #310000);background:#35245090}
+#star,.orb,footer,aside em,aside small{opacity:0}
+aside span,aside b{display:inline-block;mask-image:linear-gradient(transparent,transparent);padding:.22em .32em;margin:-.22em -.32em}
+aside{font:clamp(60px,min(9vw,15vh),164px)/.94 'Great Vibes';top:24%;left:9%;width:26%}
+aside b{font-style:normal;color:#ffdaab}
+aside small{margin-top:4vh}
+aside em{margin-bottom:4vh}
+.horizon{transform-origin:50% 70%}
+main{overflow:hidden}
+@media(max-width:759px){
+ aside{top:10%;left:0;width:100%;font-size:min(14vw,6.3vh)}
+ aside br+*{margin-left:-.2em}
+ section .jewel{width:min(8.1vw,33px)}
+ header{gap:3px}
+ header button{width:33px;height:33px}
 }

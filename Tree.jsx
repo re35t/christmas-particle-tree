@@ -110,8 +110,8 @@ function cloud(kind) {
         rand() * 2 - 1,
         rand() * 2 - 1,
         i % 7 ? "#c9eaff" : "#ffe0a2",
-        1 + rand() ** 5 * 7,
-        rand() * 0.95,
+        i%36===0?12:1 + rand() ** 5 * 7,
+        rand() * 1.3,
       );
   }
   const g = new T.BufferGeometry();
@@ -129,23 +129,31 @@ function cloud(kind) {
       blendSrc: T.OneFactor,
       blendDst: T.OneFactor,
       depthWrite: false,
-      uniforms: { time: { value: 0 }, scale: { value: 1 } },
+      uniforms: { reveal:{value:0},time: { value: 0 }, scale: { value: 1 } },
       vertexShader: `
    attribute vec3 tint; attribute float diameter;
-   varying vec3 v;uniform float time,scale;
+   varying vec3 v; varying float crystal,phase;uniform float time,scale,reveal;
    void main(){
-    vec3 p=position;
-    ${kind === "snow" ? "p.y=mod(p.y+1.-time*.009*diameter,2.)-1.;p.x+=.03*sin(time*.4+p.z*20.);" : ""}
+    crystal=step(11.,diameter);phase=time*.5+position.z*33.;vec3 p=position;
+    ${kind === "snow" ? "p.y=mod(p.y+1.-time*.01*diameter,2.)-1.;p.x+=.03*sin(time*.4+p.z*20.);" : ""}
+    float light=1.;
+    ${kind==="tree"?`
+    light=smoothstep(-.28,.10,reveal*1.48-.5+p.y+.05*sin(123.*p.x));
+    float spin=(1.-light)*1.8;
+    p.xz=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*p.xz*(1.+spin*.65);
+    p.y-=.07*spin;
+    `:""}
     vec4 mv=modelViewMatrix*vec4(p,1.);
     v=tint*(.78+.22*sin(time*2.+position.x*1234.));
-    ${kind === "tree" ? "v*=.16+.84*smoothstep(-.045,.056,(mv.z+1000.)/500.);" : ""}
+    ${kind === "tree" ? "v*=light*(.25+1.24*smoothstep(-.045,.056,(mv.z+1000.)/500.))*(1.+1.3*(1.-light));" : ""}
     gl_Position=projectionMatrix*mv;
     gl_PointSize=max(1.4,diameter*scale)*2.65;
    }`,
       fragmentShader: `
-   varying vec3 v;
+   varying vec3 v; varying float crystal,phase;
    void main(){
     float r=length(gl_PointCoord-.5)*2.;
+    if(crystal>.5){vec2 uv=(gl_PointCoord-.5)*2.;float a=mod(atan(uv.y,uv.x)+phase,1.0472)-.5236;vec2 q=vec2(cos(a),abs(sin(a)))*r;float arm=min(q.y,abs(q.y-abs(q.x-.48))+.7*max(0.,.48-q.x));float ice=(1.-smoothstep(.028,.094,arm))*(1.-smoothstep(.66,.94,r));gl_FragColor=vec4(v*(ice+.14*exp(-3.*r*r)),0.);return;}
     gl_FragColor=vec4(v*(exp(-r*r*25.)+.19*exp(-r*r*3.1)),0.);
    }`,
     }),
@@ -160,30 +168,54 @@ export default function Tree({ state, items, snow, rotate }) {
   );
   useFrame(({ size, gl, clock }, dt) => {
     state.zoom = T.MathUtils.damp(state.zoom, state.target, 12, dt);
-    const { width: w, height: h } = size,
-      { x, y, s } = layout(w, h),
-      k = s * state.zoom;
+    const now=performance.now()
+    state.start??=now
+    const t=state.finished?5:Math.min(5,(now-state.start)/1000)
+    const smooth=(from,to)=>T.MathUtils.smoothstep(t,from,to)
+    const travel=smooth(0,4.5)
+    const { width: w, height: h } = size, target=layout(w,h)
+    const x=T.MathUtils.lerp(w*.5,target.x,travel)
+    const y=T.MathUtils.lerp(h*.59,target.y,travel)
+    const k=target.s*state.zoom*(.27+.73*travel)
+    tree.material.uniforms.reveal.value=smooth(.18,3.6)
+    const angle=state.angle-(1-travel)*1.35
+    if(!state.settled||t<5){
+      const horizon=document.querySelector('.horizon')
+      horizon.style.transform='scale('+(1+travel*.09)+')'
+      const opacity=(selector,value)=>document.querySelector(selector).style.opacity=value
+      opacity('aside em',smooth(1.8,2.6))
+      opacity('aside small',smooth(3.5,4.65))
+      opacity('footer',smooth(3.45,4.55))
+      document.querySelector('footer').style.pointerEvents=t<3.5?'none':'auto'
+      for(const [selector,progress] of [['aside span',smooth(1.9,3.55)],['aside b',smooth(2.6,4.25)]]){
+        const el=document.querySelector(selector)
+        el.style.maskImage=progress===1?'none':'linear-gradient(100deg,black '+(progress*135-35)+'%,transparent '+(progress*135)+'%)'
+        el.style.transform='translateY('+(1-progress)*13+'px)'
+      }
+      state.settled=t===5
+    }
     if (rotate && !state.busy && !(state.pause > performance.now()))
       state.angle += Math.min(dt, 0.1) * 0.09;
     ref.current.position.set(x - w / 2, h / 2 - y, 0);
     ref.current.scale.setScalar(k);
-    tree.rotation.y = state.angle;
+    tree.rotation.y = angle;
     ground.rotation.y = -clock.elapsedTime * 0.045;
     flakes.scale.setScalar(h);
     for (const p of [tree, ground, flakes]) {
       p.material.uniforms.scale.value =
-        gl.getPixelRatio() * (p === flakes ? 0.66 : Math.max(0.73, k / 485));
+        gl.getPixelRatio() * (p === flakes ? 0.92 : Math.max(0.43, k / 463));
       if (p !== flakes || snow) p.material.uniforms.time.value += dt;
     }
     document.getElementById("shade").style.transform =
       "translate(" + x + "px," + y + "px) scale(" + k / 500 + ")";
     const star = document.getElementById("star");
+    star.style.opacity=smooth(2.45,3.05)
     star.style.transform =
-      "translate(" + x + "px," + (y - k * 0.53) + "px) scale(" + k / 540 + ")";
+      "translate(" + x + "px," + (y - k * 0.53) + "px) scale(" + k / 510*(1+Math.exp(-(((t-3.13)*4)**2))*.85) + ")";
     for (const o of items) {
       const el = document.getElementById(o.id);
       if (!el) continue;
-      const a = o.a + state.angle,
+      const a = o.a + angle,
         z = Math.cos(a),
         r = radius(o.t) * 1.01;
       el.style.transform =
@@ -192,10 +224,10 @@ export default function Tree({ state, items, snow, rotate }) {
         "px," +
         (y + k * (o.t - 0.5 + 0.085 * r * z)) +
         "px) scale(" +
-        Math.max(0.69, k / 700) * (0.92 + 0.14 * z) +
+        Math.max(0.82, k / 570) * (0.92 + 0.14 * z) +
         ")";
-      el.style.opacity = z < -0.24 ? 0 : Math.min(1, (z + 0.24) * 3);
-      el.style.pointerEvents = z < -0.24 ? "none" : "auto";
+      el.style.opacity = smooth(3-o.t,3.7-o.t)*Math.max(0,Math.min(1, (z + 0.24) * 3));
+      el.style.pointerEvents = t<3.6||z < -0.24 ? "none" : "auto";
     }
   });
   return (

@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { Canvas } from "@react-three/fiber";
 import {
   TreePine,
-  Snowflake,
+  RotateCcw, Snowflake,
   Rotate3D,
   Maximize,
   Plus,
@@ -19,8 +19,8 @@ import "@fontsource/cormorant-garamond/latin-400-italic.css";
 import Tree, { layout, radius } from "./Tree";
 import "./style.css";
 
-const colors = ["#bb354d", "#e9b16c", "#4cbba8", "#729cdf", "#df90be"];
-const names = ["红", "金", "绿", "蓝", "粉"];
+import {Jewels,Ball,names} from "./Ornaments"
+import "@fontsource/great-vibes/latin-400.css"
 const key = "tree-wishes-v1";
 const defaults = Array.from({ length: 32 }, (_, i) => ({
   id: "ball" + i,
@@ -34,12 +34,9 @@ const defaults = Array.from({ length: 32 }, (_, i) => ({
     "愿你所愿，皆能实现",
   ][i % 4],
 }));
-function Ball({ c }) {
-  return <i style={{ "--color": colors[c] }} />;
-}
 function App() {
   const state = useRef({
-    angle: 0,
+    finished:matchMedia("(prefers-reduced-motion: reduce)").matches, angle: 0,
     zoom: 1,
     target: 1,
     touches: new Map(),
@@ -98,10 +95,12 @@ function App() {
     }
   }
   function add(c = 0, t = 0.36 + Math.random() * 0.5, a = 0) {
+    state.finished=true;
     state.busy = true;
     setEdit({ c, t, a: a - state.angle, msg: "", id: "wish" + Date.now() });
   }
   function zoom(f) {
+    state.finished=true;
     state.target = Math.max(0.65, Math.min(1.8, state.target * f));
   }
   function distance() {
@@ -109,6 +108,7 @@ function App() {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
   function down(e, obj) {
+    state.finished=true;
     if (pending) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     state.busy = true;
@@ -170,11 +170,11 @@ function App() {
   const drag = { onPointerMove: move, onPointerUp: up, onPointerCancel: up };
   const existing = edit && items.some((o) => o.id === edit.id);
   function palette() {
-    return colors.map((_, c) => (
+    return names.map((_, c) => (
       <button
         type="button"
         key={c}
-        aria-label={names[c] + "色挂饰"}
+        aria-label={names[c]} title={names[c]}
         className={edit?.c === c ? "selected" : ""}
         {...(edit
           ? { onClick: () => setEdit({ ...edit, c }) }
@@ -206,10 +206,13 @@ function App() {
           <Tree {...{ items, state, snow, rotate }} />
         </Canvas>
       </main>
+      <Jewels/>
       <header>
+
         <strong>
           <TreePine /> 星愿圣诞树
         </strong>
+        <button title="重播开场" onClick={()=>{state.finished=false;state.start=null;state.target=state.zoom=1}}><RotateCcw/></button>
         <button title="飘雪" aria-pressed={snow} onClick={() => setSnow(!snow)}>
           <Snowflake />
         </button>
@@ -235,7 +238,7 @@ function App() {
       </header>
       <aside>
         <em>✦　 CHRISTMAS EVE　 ✦</em>
-        Silent <br />
+        <span>Silent</span> <br />
         <b>Night</b>
         <small>愿 星 光 照 亮 你 的 心 愿</small>
       </aside>
