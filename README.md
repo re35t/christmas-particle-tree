@@ -27,3 +27,5 @@ Interactive 3D particle Christmas tree with draggable ornaments and wishes.
 [Three.js sprites](https://threejs.org/examples/webgl_points_sprites.html) 的加色叠绘适合小范围星光。[Particle Love](https://www.awwwards.com/sites/particle-love) 启发了以粒子为主角的取景。[Codrops](https://tympanus.net/codrops/2019/01/17/interactive-particles-with-three-js/) 提供了把连续粒子运动交给着色器的思路。
 
 三轮独立评审见 docs/reviews。第一轮试验紫金色和分层枝条，第二轮引入山谷剪影，第三轮在树后压暗天光。最终保留第三轮的物体层次，缩小次要光点的绘制范围，限制像素比，并加强新挂饰定位。帧间隔来自 Chromium SwiftShader 截图期间的 requestAnimationFrame 样本，不能代表真机表现。
+
+GitHub Pages 构建从仓库 Actions 变量 VITE_SUPABASE_PUBLISHABLE_KEY 读取公开密钥。留空时使用本机模式。
