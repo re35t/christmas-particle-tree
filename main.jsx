@@ -12,11 +12,12 @@ import {
   Trash2,
   Mail,
 } from "lucide-react";
-import "@fontsource/great-vibes/latin-400.css";
+import "@fontsource/cormorant-garamond/latin-400.css";
+import "@fontsource/cormorant-garamond/latin-400-italic.css";
 import Tree, { layout, radius } from "./Tree";
 import "./style.css";
 
-const colors = ["#e22133", "#ffb62f", "#21b58c", "#49a5ef", "#ea8fbb"];
+const colors = ["#bb354d", "#e9b16c", "#4cbba8", "#729cdf", "#df90be"];
 const names = ["红", "金", "绿", "蓝", "粉"];
 const key = "tree-wishes-v1";
 const defaults = Array.from({ length: 32 }, (_, i) => ({
@@ -153,7 +154,7 @@ function App() {
         onWheel={(e) => zoom(Math.exp(-e.deltaY * 0.001))}
       >
         <Canvas
-          orthographic
+          gl={{antialias:false}} orthographic
           camera={{ position: [0, 0, 1000], near: 0.1, far: 3000 }}
           dpr={[1, 1.6]}
         >
@@ -188,27 +189,13 @@ function App() {
         )}
       </header>
       <aside>
-        Merry <br />
-        Christmas<small>愿 星 光 照 亮 你 的 心 愿</small>
+        <em>✦　 CHRISTMAS EVE　 ✦</em>
+        Silent <br/><b>Night</b><small>愿 星 光 照 亮 你 的 心 愿</small>
       </aside>
       <div id="star">
         <svg viewBox="0 0 100 100">
-          {Array.from({ length: 10 }, (_, i) => {
-            function point(j) {
-              let r = j % 2 ? 21 : 49;
-              return [
-                50 + r * Math.sin((j * Math.PI) / 5),
-                50 - r * Math.cos((j * Math.PI) / 5),
-              ].join(",");
-            }
-            return (
-              <polygon
-                key={i}
-                points={"50,50 " + point(i) + " " + point(i + 1)}
-                fill={["#fffbc0", "#f99a17", "#ffe375", "#fff6c3"][i % 4]}
-              />
-            );
-          })}
+          <path fill="#ffdfac" d="M50 0L55 41 82 18 59 46 100 50 59 54 82 82 55 59 50 100 45 59 18 82 41 54 0 50 41 46 18 18 45 41Z"/>
+          <path fill="white" d="M50 9L54 46 90 50 54 54 50 91 46 54 10 50 46 46Z"/>
         </svg>
       </div>
       {items.map((o) => (

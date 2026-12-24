@@ -310,3 +310,20 @@ dialog p {
     margin-top: 9px;
   }
 }
+main{background:radial-gradient(ellipse at 61% 78%,#b67e955c,transparent 39%),radial-gradient(ellipse at 52% 69%,#403a70,transparent 66%),linear-gradient(#060917,#121733 48%,#28213c 78%,#090916 90%)}
+body{color:#fce4c7}
+aside{top:26%;left:10%;font:clamp(66px,8.9vw,164px)/.77 'Cormorant Garamond';transform:none;color:#fff2de;text-shadow:0 0 40px #ffe6cb36}
+aside b{font-weight:400;font-style:italic;color:#f6cda7}
+em{display:block;font:10px system-ui;letter-spacing:3px;margin-bottom:30px;color:#ebc49c}
+small{transform:none;margin-top:40px;font-size:13px}
+#star svg{filter:drop-shadow(0 0 4px #ffc47b) drop-shadow(0 0 17px #f8a784)}
+header button{border-color:#fff2;background:#ffffff05}
+section{background:#171527ab;border-color:#ffecd533;padding:8px 10px 8px 16px}
+section i{width:24px;height:24px}
+.gold{background:linear-gradient(115deg,#fff1da,#edbc96)}
+footer{bottom:2%}
+@media(max-width:759px){
+ aside{left:0;top:10%;font-size:min(14vw,6.5vh)}
+ em,small{display:none}
+ main{background-position:center}
+}
