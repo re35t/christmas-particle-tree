@@ -503,3 +503,6 @@ main{overflow:hidden}
 }
 html{background:#060819}
 @media(max-width:759px){aside br+*{margin-left:-.09em}}
+.orb .jewel{filter:drop-shadow(0 1px 1.6px #1d0a32) drop-shadow(0 0 3px #15071870)}
+aside b{color:transparent;background:linear-gradient(158deg,#fff4d5 20%,#f2bc81 53%,#fff4da 65%,#efb376);background-clip:text}
+.ghost .jewel{scale:1.24;rotate:-9deg}

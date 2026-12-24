@@ -138,14 +138,16 @@ function cloud(kind) {
     ${kind === "snow" ? "p.y=mod(p.y+1.-time*.008*diameter,2.)-1.;p.x+=.03*sin(time*.4+p.z*20.);" : ""}
     float light=1.;
     ${kind==="tree"?`
-    light=smoothstep(-.28,.10,reveal*1.29-.65-p.y+.05*sin(123.*p.x));
+    float spark=sin(position.x*347.+position.z*145.);
+    light=smoothstep(-.29,.16,reveal*1.45-.71-p.y+.12*spark);
+    p.y+=.105*(1.-light)*spark;
     float spin=(1.-light)*1.8;
     p.xz=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*p.xz*(1.+spin*.39);
     p.y+=.036*spin;
     `:""}
     vec4 mv=modelViewMatrix*vec4(p,1.);
     v=tint*(.78+.22*sin(time*2.+position.x*1234.));
-    ${kind === "tree" ? "v*=light*(.25+1.24*smoothstep(-.045,.056,(mv.z+1000.)/500.))*(1.+1.3*(1.-light));" : ""}
+    ${kind === "tree" ? "v*=light*(.25+1.24*smoothstep(-.045,.056,(mv.z+1000.)/500.))*(1.+.45*(1.-light));" : ""}
     ${kind==="ground"?"v*=smoothstep(0.,.21,reveal);":""}
     gl_Position=projectionMatrix*mv;
     gl_PointSize=max(1.4,diameter*scale)*2.65;
@@ -154,7 +156,7 @@ function cloud(kind) {
    varying vec3 v; varying float crystal,phase;
    void main(){
     float r=length(gl_PointCoord-.5)*2.;
-    if(crystal>.5){vec2 uv=(gl_PointCoord-.5)*2.;float a=mod(atan(uv.y,uv.x)+phase,1.0472)-.5236;vec2 q=vec2(cos(a),abs(sin(a)))*r;float arm=min(q.y,abs(q.y-abs(q.x-.48))+.7*max(0.,.48-q.x));float ice=(1.-smoothstep(.028,.094,arm))*(1.-smoothstep(.66,.94,r));gl_FragColor=vec4(v*(ice*.57+.16*exp(-3.*r*r)),0.);return;}
+    ${kind==="snow"?`if(crystal>.5){vec2 uv=(gl_PointCoord-.5)*2.;float a=mod(atan(uv.y,uv.x)+phase,1.0472)-.5236;vec2 q=vec2(cos(a),abs(sin(a)))*r;float arm=min(q.y,abs(q.y-abs(q.x-.48))+.7*max(0.,.48-q.x));float ice=(1.-smoothstep(.028,.094,arm))*(1.-smoothstep(.66,.94,r));gl_FragColor=vec4(v*(ice*.57+.16*exp(-3.*r*r)),0.);return;}`:""}
     gl_FragColor=vec4(v*(exp(-r*r*25.)+.19*exp(-r*r*3.1)),0.);
    }`,
     }),
@@ -177,9 +179,10 @@ export default function Tree({ state, items, snow, rotate }) {
     const { width: w, height: h } = size, target=layout(w,h)
     const x=T.MathUtils.lerp(w*.5,target.x,travel)
     const y=T.MathUtils.lerp(h*.63,target.y,travel)
-    const k=target.s*state.zoom*(.27+.73*travel)
-    tree.material.uniforms.reveal.value=smooth(.05,3.25)
+    const k=target.s*state.zoom*(.32+.68*travel)
+    tree.material.uniforms.reveal.value=smooth(0,3.12)
     ground.material.uniforms.reveal.value=tree.material.uniforms.reveal.value
+    if (rotate && !state.busy && !(state.pause > now))state.angle += Math.min(dt, 0.1) * 0.09
     const angle=state.angle-(1-travel)*1.35
     if(!state.settled||t<5){
       const horizon=document.querySelector('.horizon')
@@ -188,7 +191,7 @@ export default function Tree({ state, items, snow, rotate }) {
       opacity('#shade',smooth(.3,2.9))
       opacity('aside em',smooth(1.8,2.6))
       opacity('aside small',smooth(3.5,4.65))
-      opacity('footer',smooth(3.1,4.03))
+      opacity('footer',smooth(3.06,3.95))
       document.querySelector('footer').inert=t<3.15
       for(const [selector,progress] of [['aside span',smooth(1.48,3.32)],['aside b',smooth(2.3,3.97)]]){
         const el=document.querySelector(selector)
@@ -197,8 +200,7 @@ export default function Tree({ state, items, snow, rotate }) {
       }
       state.settled=t===5
     }
-    if (rotate && !state.busy && !(state.pause > performance.now()))
-      state.angle += Math.min(dt, 0.1) * 0.09;
+
     ref.current.position.set(x - w / 2, h / 2 - y, 0);
     ref.current.scale.setScalar(k);
     tree.rotation.y = angle;
@@ -212,9 +214,9 @@ export default function Tree({ state, items, snow, rotate }) {
     document.getElementById("shade").style.transform =
       "translate(" + x + "px," + y + "px) scale(" + k / 500 + ")";
     const star = document.getElementById("star");
-    star.style.opacity=smooth(2.55,3.1)
+    star.style.opacity=smooth(2.44,3.03)
     star.style.transform =
-      "translate(" + x + "px," + (y - k * 0.53) + "px) scale(" + k / 470*(1+Math.exp(-(((t-3.13)*4)**2))*.85) + ")";
+      "translate(" + x + "px," + (y - k * 0.53) + "px) scale(" + k / 490*(1+Math.exp(-(((t-3.13)*4)**2))*.85) + ")";
     for (const o of items) {
       const el = document.getElementById(o.id);
       if (!el) continue;

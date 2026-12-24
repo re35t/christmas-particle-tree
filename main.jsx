@@ -94,6 +94,23 @@ function App() {
       setPending(false);
     }
   }
+  async function replay(){
+    if(state.restarting||state.busy||pending)return
+    state.restarting=true
+    const root=document.getElementById("root")
+    const curtain=root.animate([{opacity:1},{opacity:0}],{duration:270,fill:"forwards"})
+    await curtain.finished
+    state.finished=false
+    state.start=null
+    state.angle=0
+    state.target=state.zoom=1
+    // Keep the old frame covered until the reset camera has rendered.
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    curtain.reverse()
+    await curtain.finished
+    curtain.cancel()
+    state.restarting=false
+  }
   function add(c = 0, t = 0.36 + Math.random() * 0.5, a = 0) {
     state.finished=true;
     state.busy = true;
@@ -109,7 +126,7 @@ function App() {
   }
   function down(e, obj) {
     state.finished=true;
-    if (pending) return;
+    if (pending||state.restarting) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     state.busy = true;
     state.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, obj });
@@ -212,7 +229,7 @@ function App() {
         <strong>
           <TreePine /> 星愿圣诞树
         </strong>
-        <button title="重播开场" onClick={()=>{if(state.restarting)return;state.restarting=true;document.getElementById("root").animate([{opacity:1},{opacity:0,offset:.38},{opacity:0,offset:.58},{opacity:1}],720);setTimeout(()=>{state.finished=false;state.start=null;state.target=state.zoom=1;state.restarting=false},320)}}><RotateCcw/></button>
+        <button title="重播开场" onClick={replay}><RotateCcw/></button>
         <button title="飘雪" aria-pressed={snow} onClick={() => setSnow(!snow)}>
           <Snowflake />
         </button>
