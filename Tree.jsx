@@ -10,7 +10,7 @@ export function layout(w, h) {
   return {
     x: w * (mobile ? 0.5 : 0.61),
     y: h * (mobile ? 0.505 : 0.46),
-    s: Math.min(h * (mobile ? 0.54 : 0.655), w * 1.04),
+    s: Math.min(h * (mobile ? 0.54 : 0.635), w * .96),
   };
 }
 
@@ -30,29 +30,30 @@ function cloud(kind) {
     // Curved sprays curl away from the trunk in descending tiers.
     for(let tier=0;tier<12;tier++){
       const h=(tier+1)/12
-      for(let j=0;j<32;j++){
-        const angle=j*tau/32+tier*2.4
+      for(let j=0;j<25;j++){
+        const angle=j*tau/25+tier*2.4
         const length=radius(h)*(.78+.32*rand())
         const shade=rand()
-        for(let i=0;i<70;i++){
+        for(let i=0;i<58;i++){
           const f=Math.sqrt(rand()), bend=f*f
           const a=angle+.65*bend+.12*rand()
-          const t=h-(.10+.09*h)*(1-f)+.036*Math.sin(f*5)+.023*rand()
-          polar(f*length,a,.5-t,shade<.22?'#ffbbaa':shade<.48?'#bfa8ff':'#85caff',.6+rand()*2.5,(.14+rand()*.9)*f)
+          const t=h-(.10+.09*h)*(1-f)+.032*Math.sin(f*5)+.035*Math.sin(angle*3)*f+.023*rand()
+          polar(f*length,a,.5-t,shade<.22?'#ffbbaa':shade<.48?'#bfa8ff':'#85caff',.6+rand()*2.5,(.22+rand()*1.04)*f)
         }
       }
     }
-    for(let i=0;i<4300;i++){
+    for(let i=0;i<2000;i++){const t=rand()**1.65; polar(radius(t)*(.42+.52*rand()),t*30+rand()*5,.5-t,"#b4caff",1+rand()*2,.4)}
+    for(let i=0;i<3550;i++){
       const t=Math.sqrt(rand()),a=t*3.7*tau+.6
       const drift=(rand()-.5)*(.02+rand()**4*.24)
-      polar(radius(t)*1.12+drift*.19,a,.5-t+.022*Math.sin(a)+drift*.48,'#ffba76',1+rand()*2.6,.45+rand())
+      polar(radius(t)*1.12+drift*.19,a,.5-t+.045*Math.sin(a)+drift*.48,'#ffba76',1+rand()*2.6,.45+rand())
     }
     for(let i=0;i<340;i++){
       const t=Math.sqrt(rand())
       polar(radius(t)*(.76+rand()*.48),tau*rand(),.5-t,'#ffc797',rand()*7+2,1.8)
     }
   } else if (kind === "ground") {
-    for (let i = 0; i < 5500; i++) {
+    for (let i = 0; i < 2800; i++) {
       const r = 0.16 + rand() ** 1.5 * 0.66,
         a = tau * rand();
       polar(
@@ -65,7 +66,7 @@ function cloud(kind) {
       );
     }
   } else {
-    for (let i = 0; i < 1700; i++)
+    for (let i = 0; i < 880; i++)
       dot(
         rand() * 5 - 2.5,
         rand() * 2 - 1,
@@ -99,9 +100,9 @@ function cloud(kind) {
     ${kind === "snow" ? "p.y=mod(p.y+1.-time*.009*diameter,2.)-1.;p.x+=.03*sin(time*.4+p.z*20.);" : ""}
     vec4 mv=modelViewMatrix*vec4(p,1.);
     v=tint*(.78+.22*sin(time*2.+position.x*1234.));
-    ${kind === "tree" ? "v*=.14+.86*smoothstep(-.04,.08,(mv.z+1000.)/500.);" : ""}
+    ${kind === "tree" ? "v*=.045+.955*smoothstep(-.045,.056,(mv.z+1000.)/500.);" : ""}
     gl_Position=projectionMatrix*mv;
-    gl_PointSize=max(1.4,diameter*scale)*3.4;
+    gl_PointSize=max(1.4,diameter*scale)*2.96;
    }`,
       fragmentShader: `
    varying vec3 v;
@@ -123,7 +124,7 @@ export default function Tree({ state, items, snow, rotate }) {
     const { width: w, height: h } = size,
       { x, y, s } = layout(w, h),
       k = s * state.zoom;
-    if (rotate && !state.busy) state.angle += Math.min(dt, 0.05) * 0.085;
+    if (rotate && !state.busy && !(state.pause>performance.now())) state.angle += Math.min(dt, 0.05) * 0.085;
     ref.current.position.set(x - w / 2, h / 2 - y, 0);
     ref.current.scale.setScalar(k);
     tree.rotation.y = state.angle;

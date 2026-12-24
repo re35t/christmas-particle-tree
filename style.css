@@ -327,3 +327,16 @@ footer{bottom:2%}
  em,small{display:none}
  main{background-position:center}
 }
+main{background:radial-gradient(ellipse at 62% 76%,#ffad8788,transparent 44%),linear-gradient(#040716,#111735 37%,#443c72 63%,#b58599 79%,#151831)}
+.horizon{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+header button,section{backdrop-filter:none}
+#star:before{background:radial-gradient(closest-side,#ffcd94a6,#ff966226 45%,transparent)}
+.orb i{filter:saturate(.74);box-shadow:inset -3px -4px 7px #200929cc,inset 1px 1px 3px #fff8,0 2px 8px #060b23}
+.orb:after{content:"";position:absolute;inset:-22px}
+.ghost{filter:drop-shadow(0 0 15px #ffcc9b)}
+p{color:#ded7e0}
+dialog{background:linear-gradient(145deg,#251f39,#111329);border-radius:18px}
+dialog[open]{animation:enter .45s both}
+@keyframes enter{from{opacity:0;transform:translateY(14px)}}
+h2{font:22px serif;letter-spacing:4px}
+textarea:focus{outline:1px solid #eac198}

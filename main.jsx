@@ -1,3 +1,4 @@
+import Horizon from "./Horizon";
 import React, { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas } from "@react-three/fiber";
@@ -56,6 +57,7 @@ function App() {
   function save(next) {
     localStorage.setItem(key, JSON.stringify(next));
     setItems(next);
+    const placed=next.find(o=>!items.includes(o));if(placed){state.pause=performance.now()+2800;requestAnimationFrame(()=>document.getElementById(placed.id)?.animate([{filter:"brightness(3) drop-shadow(0 0 10px gold)"},{filter:"none"}],2000))}
     close();
   }
   function add(c = 0, t = 0.36 + Math.random() * 0.5, a = 0) {
@@ -153,6 +155,7 @@ function App() {
         onPointerDown={(e) => down(e)}
         onWheel={(e) => zoom(Math.exp(-e.deltaY * 0.001))}
       >
+        <Horizon/>
         <Canvas
           gl={{antialias:false}} orthographic
           camera={{ position: [0, 0, 1000], near: 0.1, far: 3000 }}
