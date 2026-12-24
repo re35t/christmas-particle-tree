@@ -212,7 +212,7 @@ function App() {
         <strong>
           <TreePine /> 星愿圣诞树
         </strong>
-        <button title="重播开场" onClick={()=>{state.finished=false;state.start=null;state.target=state.zoom=1}}><RotateCcw/></button>
+        <button title="重播开场" onClick={()=>{if(state.restarting)return;state.restarting=true;document.getElementById("root").animate([{opacity:1},{opacity:0,offset:.38},{opacity:0,offset:.58},{opacity:1}],720);setTimeout(()=>{state.finished=false;state.start=null;state.target=state.zoom=1;state.restarting=false},320)}}><RotateCcw/></button>
         <button title="飘雪" aria-pressed={snow} onClick={() => setSnow(!snow)}>
           <Snowflake />
         </button>
