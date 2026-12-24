@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import "@fontsource/cormorant-garamond/latin-400.css";
 import "@fontsource/cormorant-garamond/latin-400-italic.css";
-import Tree, { layout, radius } from "./Tree";
+import Tree, { attachment } from "./Tree";
 import "./style.css";
 
 import { Jewels, Ball, names } from "./Ornaments";
@@ -51,7 +51,8 @@ function App() {
   const [landed, setLanded] = useState("");
   const [pending, setPending] = useState(false),
     [error, setError] = useState("");
-  const locked = (o) => o?.owner_id && o.owner_id !== uid;
+  const locked = (o) =>
+    o?.id.startsWith("ball") || (o?.owner_id && o.owner_id !== uid);
   const [snow, setSnow] = useState(
       !matchMedia("(prefers-reduced-motion: reduce)").matches,
     ),
@@ -144,6 +145,7 @@ function App() {
     const x = e.clientX,
       y = e.clientY;
     if (state.touches.size === 2) {
+      for (const touch of state.touches.values()) touch.pinched = true;
       const d = distance();
       p.x = x;
       p.y = y;
@@ -151,10 +153,9 @@ function App() {
       return;
     }
     if (p.obj) {
-      if (locked(p.obj)) return;
       if (Math.hypot(p.x - x, p.y - y) > 5) {
         p.moved = true;
-        setGhost({ x, y, c: p.obj.c });
+        if (!p.obj.id) setGhost({ x, y, c: p.obj.c });
       }
     } else {
       state.angle += (x - p.x) * 0.009;
@@ -166,9 +167,9 @@ function App() {
     state.touches.delete(e.pointerId);
     state.busy = !!state.touches.size;
     setGhost(null);
-    if (!p?.obj || e.type === "pointercancel") return;
+    if (!p?.obj || p.pinched || e.type === "pointercancel") return;
     const o = p.obj;
-    if (locked(o) && p.moved) return;
+    if (o.id && p.moved) return;
     if (!p.moved) {
       if (o.id) {
         state.busy = true;
@@ -176,20 +177,8 @@ function App() {
       } else add(o.c);
       return;
     }
-    const { x, y, s } = layout(innerWidth, innerHeight),
-      k = s * state.zoom;
-    const t = 0.5 + (e.clientY - y) / k,
-      dx = (e.clientX - x) / k;
-    if (t < 0.04 || t > 1.05 || Math.abs(dx) > radius(t) + 0.05) return;
-    const a = Math.asin(Math.max(-1, Math.min(1, dx / radius(t))));
-    const height = Math.min(0.99, t - 0.085 * radius(t) * Math.cos(a));
-    if (o.id)
-      save(
-        items.map((b) =>
-          b.id === o.id ? { ...o, a: a - state.angle, t: height } : b,
-        ),
-      );
-    else add(o.c, height, a);
+    const hit = attachment(state.camera, e.clientX, e.clientY);
+    if (hit) add(o.c, hit.t, hit.a);
   }
   const drag = { onPointerMove: move, onPointerUp: up, onPointerCancel: up };
   const existing = edit && items.some((o) => o.id === edit.id);
@@ -224,12 +213,12 @@ function App() {
         <div id="shade" />
         <Canvas
           gl={{ antialias: false }}
-          orthographic
-          camera={{ position: [0, 0, 1000], near: 0.1, far: 3000 }}
+          camera={{ position: [0, 2.69, 0.7], fov: 34, near: 0.02, far: 35 }}
           dpr={[1, 1.35]}
         >
           <Tree {...{ items, state, snow, rotate }} />
         </Canvas>
+        <div className="veil" />
       </main>
       <Jewels />
       <header>
@@ -317,7 +306,7 @@ function App() {
           </button>
         </section>
         <p>
-          <Mouse /> 拖动旋转 · 缩放查看 · 拖拽挂饰上树
+          <Mouse /> 拖动旋转 · 缩放查看 · 拖入新挂饰 · 点击读祝福
         </p>
       </footer>
       {error && !edit && <output role="alert">{error}</output>}
@@ -349,7 +338,7 @@ function App() {
               <X />
             </button>
             <h2>{existing ? "圣诞祝福" : "写下心愿"}</h2>
-            {!locked(edit) && <div>{palette()}</div>}
+            {!existing && !locked(edit) && <div>{palette()}</div>}
             <textarea
               readOnly={!!locked(edit) || pending}
               required
@@ -363,7 +352,9 @@ function App() {
                 (pending
                   ? "正在保存…"
                   : locked(edit)
-                    ? "来自另一位访客"
+                    ? edit.owner_id
+                      ? "来自另一位访客"
+                      : "圣诞树上的祝福"
                     : configured && (!existing || edit.owner_id)
                       ? "所有访客可见 · " + status
                       : "心愿仅保存在当前浏览器")}

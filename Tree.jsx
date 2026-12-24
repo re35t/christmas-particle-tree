@@ -1,4 +1,5 @@
-import React, { useMemo, useRef } from "react";
+import Village from "./Village";
+import React, { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 
@@ -10,10 +11,29 @@ export function layout(w, h) {
   return {
     x: w * (mobile ? 0.5 : 0.61),
     y: h * (mobile ? 0.505 : 0.46),
-    s: Math.min(h * (mobile ? 0.54 : 0.635), w * 0.96),
+    s: Math.min(h * (mobile ? 0.54 : 0.605), w * 0.96),
   };
 }
 
+// Intersect the pointer ray with the same conical surface used by the ornaments.
+export function attachment(camera, x, y) {
+  if (!camera) return;
+  const ray = new T.Raycaster();
+  ray.setFromCamera(
+    new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2),
+    camera,
+  );
+  const { origin: p, direction: d } = ray.ray;
+  const base = radius(0.5 - p.y) * 1.01,
+    slope = -0.39 * 1.01 * d.y;
+  const a = d.x * d.x + d.z * d.z - slope * slope;
+  const b = p.x * d.x + p.z * d.z - base * slope;
+  const c = p.x * p.x + p.z * p.z - base * base;
+  if (b * b < a * c) return;
+  const hit = ray.ray.at((-b - Math.sqrt(b * b - a * c)) / a, new T.Vector3());
+  const t = 0.5 - hit.y;
+  if (t > 0.04 && t < 1) return { t, a: Math.atan2(hit.x, hit.z) };
+}
 function cloud(kind) {
   const positions = [],
     colors = [],
@@ -128,15 +148,17 @@ function cloud(kind) {
       blending: T.CustomBlending,
       blendSrc: T.OneFactor,
       blendDst: T.OneFactor,
+      depthTest: kind !== "snow",
       depthWrite: false,
       uniforms: {
+        aspect: { value: 1 },
         reveal: { value: 0 },
         time: { value: 0 },
         scale: { value: 1 },
       },
       vertexShader: `
    attribute vec3 tint; attribute float diameter;
-   varying vec3 v; varying float crystal,phase;uniform float time,scale,reveal;
+   varying vec3 v; varying float crystal,phase;uniform float time,scale,reveal,aspect;
    void main(){
     crystal=step(11.,diameter);phase=time*.5+position.z*33.;vec3 p=position;
     ${kind === "snow" ? "p.y=mod(p.y+1.-time*.008*diameter,2.)-1.;p.x+=.03*sin(time*.4+p.z*20.);" : ""}
@@ -157,10 +179,10 @@ function cloud(kind) {
     }
     vec4 mv=modelViewMatrix*vec4(p,1.);
     v=tint*(.78+.22*sin(time*2.+position.x*1234.));
-    ${kind === "tree" ? "v*=light*(.25+1.24*smoothstep(-.045,.056,(mv.z+1000.)/500.))*(1.+.45*(1.-light));" : ""}
+    ${kind === "tree" ? "v*=(1.-.31*smoothstep(.33,.5,p.y))*light*(.25+1.24*smoothstep(-.043,.06,mv.z+length(cameraPosition)))*(1.+.45*(1.-light));" : ""}
     ${kind === "ground" ? "v*=smoothstep(0.,.21,reveal);" : ""}
     gl_Position=projectionMatrix*mv;
-    ${kind === "snow" ? "v*=1.-.92*smoothstep(.68,.85,gl_Position.y);" : ""}
+    ${kind === "snow" ? "gl_Position=vec4(2.*p.x/aspect,2.*p.y,0.,1.);v*=1.-.92*smoothstep(.68,.85,gl_Position.y);" : ""}
     gl_PointSize=max(1.4,diameter*scale)*2.65;
    }`,
       fragmentShader: `
@@ -187,41 +209,69 @@ function cloud(kind) {
 }
 
 export default function Tree({ state, items, snow, rotate }) {
-  const ref = useRef();
+  const anchor = useMemo(() => new T.Vector3(), []);
   const [tree, ground, flakes] = useMemo(
     () => ["tree", "ground", "snow"].map(cloud),
     [],
   );
-  useFrame(({ size, gl, clock }, dt) => {
+  useFrame(({ size, gl, clock, camera, scene }, dt) => {
     state.zoom = T.MathUtils.damp(state.zoom, state.target, 12, dt);
     const now = performance.now();
     state.start ??= now;
-    const t = state.finished ? 5 : Math.min(5, (now - state.start) / 1000);
+    const duration = 7.6;
+    const t = state.finished
+      ? duration
+      : Math.min(duration, (now - state.start) / 1000);
     const smooth = (from, to) => T.MathUtils.smoothstep(t, from, to);
-    const travel = smooth(0, 4.5);
     const { width: w, height: h } = size,
       target = layout(w, h);
+    const retreat = smooth(0, 3.18),
+      travel = smooth(3.02, 7.35);
     const x = T.MathUtils.lerp(w * 0.5, target.x, travel);
-    const y = T.MathUtils.lerp(h * 0.63, target.y, travel);
-    const k = target.s * state.zoom * (0.32 + 0.68 * travel);
-    tree.material.uniforms.reveal.value = smooth(0, 3.12);
+    const y = T.MathUtils.lerp(h * 0.49, target.y, travel);
+    // A descending arc: continue losing altitude through the widest shot.
+    const focal = h / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
+    const endDistance = focal / target.s;
+    const distance =
+      T.MathUtils.lerp(
+        2.78 + retreat * Math.max(2.45, endDistance - 1.32),
+        endDistance,
+        travel,
+      ) / state.zoom;
+    const altitude =
+      T.MathUtils.lerp(
+        2.69 - 1.05 * smooth(0, 4.4),
+        endDistance * 0.085,
+        travel,
+      ) / state.zoom;
+    const reach = Math.sqrt(distance ** 2 - altitude ** 2);
+    const yaw = -0.91 * (1 - smooth(-0.5, 6.65));
+    camera.position.set(reach * Math.sin(yaw), altitude, reach * Math.cos(yaw));
+    camera.lookAt(0, 0, 0);
+    scene.fog.density = (0.106 + 0.25 * travel) * state.zoom;
+    camera.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h);
+    camera.updateMatrixWorld();
+    state.camera = camera;
+    const k = focal / distance;
+    tree.material.uniforms.reveal.value = 0.43 + 0.57 * smooth(0.25, 4.88);
     ground.material.uniforms.reveal.value = tree.material.uniforms.reveal.value;
     if (rotate && !state.busy && !(state.pause > now))
       state.angle += Math.min(dt, 0.1) * 0.09;
-    const angle = state.angle - (1 - travel) * 1.35;
-    if (!state.settled || t < 5) {
+    const angle = state.angle;
+    if (!state.settled || t < duration) {
       const horizon = document.querySelector(".horizon");
       horizon.style.transform = "scale(" + (1 + travel * 0.09) + ")";
       const opacity = (selector, value) =>
         (document.querySelector(selector).style.opacity = value);
-      opacity("#shade", smooth(0.3, 2.9));
-      opacity("aside em", smooth(1.8, 2.6));
-      opacity("aside small", smooth(3.5, 4.65));
-      opacity("footer", smooth(3.06, 3.95));
-      document.querySelector("footer").inert = t < 3.15;
+      opacity(".veil", smooth(3.1, 6.2));
+      opacity("#shade", smooth(3.35, 6.4));
+      opacity("aside em", smooth(4.3, 5.3));
+      opacity("aside small", smooth(6.35, 7.45));
+      opacity("footer", smooth(6.19, 7.15));
+      document.querySelector("footer").inert = t < 6.38;
       for (const [selector, progress] of [
-        ["aside span", smooth(1.48, 3.32)],
-        ["aside b", smooth(2.3, 3.97)],
+        ["aside span", smooth(4.27, 6.21)],
+        ["aside b", smooth(5.26, 7.02)],
       ]) {
         const el = document.querySelector(selector);
         el.style.maskImage =
@@ -234,55 +284,61 @@ export default function Tree({ state, items, snow, rotate }) {
               "%)";
         el.style.transform = "translateY(" + (1 - progress) * 13 + "px)";
       }
-      state.settled = t === 5;
+      state.settled = t === duration;
     }
 
-    ref.current.position.set(x - w / 2, h / 2 - y, 0);
-    ref.current.scale.setScalar(k);
     tree.rotation.y = angle;
     ground.rotation.y = -clock.elapsedTime * 0.045;
-    flakes.scale.setScalar(h);
+    flakes.material.uniforms.aspect.value = w / h;
     for (const p of [tree, ground, flakes]) {
       p.material.uniforms.scale.value =
         gl.getPixelRatio() *
-        (p === flakes ? (w < 700 ? 0.66 : 0.89) : Math.max(0.43, k / 463));
+        (p === flakes ? (w < 700 ? 0.66 : 0.89) : Math.max(0.43, k / 459));
       if (p !== flakes || snow) p.material.uniforms.time.value += dt;
     }
     document.getElementById("shade").style.transform =
       "translate(" + x + "px," + y + "px) scale(" + k / 500 + ")";
     const star = document.getElementById("star");
-    star.style.opacity = smooth(2.44, 3.03);
+    anchor.set(0, 0.53, 0).project(camera);
+    star.style.opacity = smooth(4.04, 4.8);
     star.style.transform =
       "translate(" +
       x +
       "px," +
-      (y - k * 0.53) +
+      ((1 - anchor.y) * h) / 2 +
       "px) scale(" +
-      (k / 490) * (1 + Math.exp(-(((t - 3.13) * 4) ** 2)) * 0.85) +
+      (k / 490) * (1 + Math.exp(-(((t - 4.89) * 4) ** 2)) * 0.85) +
       ")";
     for (const o of items) {
       const el = document.getElementById(o.id);
       if (!el) continue;
       const a = o.a + angle,
-        z = Math.cos(a),
+        z = Math.cos(a - yaw),
         r = radius(o.t) * 1.01;
+      anchor.set(r * Math.sin(a), 0.5 - o.t, r * Math.cos(a)).project(camera);
       el.style.transform =
         "translate(" +
-        (x + k * r * Math.sin(a)) +
+        ((1 + anchor.x) * w) / 2 +
         "px," +
-        (y + k * (o.t - 0.5 + 0.085 * r * z)) +
+        ((1 - anchor.y) * h) / 2 +
         "px) scale(" +
         Math.max(0.69, k / 625) * (0.92 + 0.14 * z) +
         ")";
       el.style.opacity =
-        smooth(3 - o.t, 3.7 - o.t) * Math.max(0, Math.min(1, (z + 0.24) * 3));
-      el.style.pointerEvents = t < 3.6 || z < -0.24 ? "none" : "auto";
+        smooth(5.4 - o.t, 6.5 - o.t) * Math.max(0, Math.min(1, (z + 0.24) * 3));
+      el.style.pointerEvents = t < 7.25 || z < -0.24 ? "none" : "auto";
     }
   });
   return (
     <>
-      <primitive object={flakes} visible={snow} />
-      <group ref={ref} rotation={[-0.085, 0, 0]}>
+      <Village />
+      <primitive
+        object={flakes}
+        visible={snow}
+        frustumCulled={false}
+        renderOrder={5}
+      />
+      <group>
         <primitive object={tree} />
         <primitive object={ground} />
       </group>

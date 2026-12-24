@@ -9,7 +9,7 @@ Interactive 3D particle Christmas tree with draggable ornaments and wishes.
 - `npm run dev` 启动开发服务
 - `npm run build` 生成 dist 目录，`npm run preview` 预览构建
 
-拖动背景旋转，滚轮或双指缩放。点击底栏彩球或拖到树上即可写下心愿。点击已有挂饰可查看、编辑或移除祝福，拖动可以重新摆放。心愿保存在本浏览器当前站点的 localStorage，清除站点数据会恢复默认挂饰。
+拖动背景旋转，滚轮或双指缩放。点击底栏挂饰或将它拖到树上即可写下心愿。预置挂饰只可查看。自己挂上的心愿仍能编辑文字或移除，但位置与款式在挂上时就已固定。挂饰随树体旋转，始终留在原来的枝位。
 
 视觉与交互参考 [Galaxy Christmas Tree](https://github.com/zwxll/galaxy-christmas-tree) 和 [Elevate North](https://elevatenorth.studio/christmas-tree/)。
 
@@ -18,9 +18,9 @@ Interactive 3D particle Christmas tree with draggable ornaments and wishes.
 未配置时仍使用本机模式。旧留言和示例装饰始终保存在当前浏览器，不自动公开。云端模式下，新写的心愿向所有访客公开。只展示最新 200 条，早期记录仍留在数据库。匿名身份依赖本浏览器会话，清除站点数据或换设备会失去修改权限。正式对外开放前应评估验证码、限流和内容审核。
 
 1. 在目标 Supabase 项目启用 Anonymous Sign-Ins。
-2. 执行 `supabase/migrations/202612240001_ornaments.sql` 一次，创建 ornaments、RLS 策略及 Realtime 发布。
+2. 按文件名顺序执行 `supabase/migrations/` 中尚未应用的迁移。第一份创建表、RLS 和 Realtime 发布，第二份撤销坐标及款式字段的更新权限。
 3. 将 .env.example 复制为 .env.local，填入对应项目的 sb_publishable_ 开头的公开密钥。切勿向 Vite 提供服务端密钥。重启开发服务或重新构建。
-4. 在两个独立浏览器会话打开同一应用。在 A 新建留言，确认 B 无需刷新即可阅读。B 不能改动 A 的挂饰。A 拖动、编辑或删除之后，B 应同步变化。断网写入应提示失败。
+4. 在两个独立浏览器会话打开同一应用。在 A 新建留言，确认 B 无需刷新即可阅读。B 不能改动 A 的挂饰。A 编辑留言或删除之后，B 应同步变化。断网写入应提示失败。
 
 ## 艺术方向与验证
 
@@ -32,7 +32,7 @@ GitHub Pages 构建从仓库 Actions 变量 VITE_SUPABASE_PUBLISHABLE_KEY 读取
 
 ## 星光入场
 
-页面打开时，山谷、树身与雪花以不同速度靠近。粒子从底部旋起，双行题签逐字显现，树顶星点亮。右上角圆箭头可重播，点击或拖动场景、滚轮缩放可以提前进入交互。设备启用“减少动态效果”时默认直接展示完成画面，关闭自动旋转和飘雪。
+约 7.6 秒的透视镜头从夜色中的广场上空出发，沿弧线下降，先拉远展现小镇全景，再推进至树的正面。粒子从底部旋起，双行题签逐字显现，树顶星点亮。右上角圆箭头可重播，点击或拖动场景、滚轮缩放可以提前进入交互。设备启用“减少动态效果”时默认直接展示完成画面，关闭自动旋转和飘雪。
 
 挂饰沿用数据库里的 c 字段和原有颜色索引。0 至 4 分别对应鎏金红球、金星、翡翠铃铛、冰晶雪花和玫瑰爱心。旧留言和位置不需要迁移。
 

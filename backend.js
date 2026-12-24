@@ -87,7 +87,7 @@ export function useWishes() {
       payload = { a: a % (2 * Math.PI), c, t, msg: msg.trim() };
     const table = db.from("ornaments");
     const operation = item.owner_id
-      ? (remove ? table.delete() : table.update(payload)).eq(
+      ? (remove ? table.delete() : table.update({ msg: payload.msg })).eq(
           "id",
           item.id.slice(5),
         )

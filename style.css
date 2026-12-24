@@ -125,7 +125,7 @@ small {
 .orb {
   width: 0;
   height: 0;
-  cursor: grab;
+  cursor: pointer;
   transition: opacity 0.25s;
 }
 .orb svg {
@@ -589,4 +589,23 @@ aside b {
 .ghost .jewel {
   scale: 1.24;
   rotate: -9deg;
+}
+.veil {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(0deg, #050619f7, transparent 24%),
+    radial-gradient(
+      ellipse 28% 42% at 20% 49%,
+      #0b0c24eb,
+      #0a1022ad 53%,
+      transparent
+    );
+}
+@media (max-width: 759px) {
+  .veil {
+    background: linear-gradient(0deg, #040616, transparent 28%);
+  }
 }
