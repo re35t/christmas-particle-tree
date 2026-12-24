@@ -218,7 +218,6 @@ function App() {
         >
           <Tree {...{ items, state, snow, rotate }} />
         </Canvas>
-        <div className="veil" />
       </main>
       <Jewels />
       <header>

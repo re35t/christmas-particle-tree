@@ -14,9 +14,12 @@ main {
   inset: 0;
   touch-action: none;
   cursor: grab;
-  background:
-    radial-gradient(ellipse at 56% 77%, #12435377, transparent 46%),
-    radial-gradient(ellipse at 52% 45%, #102f47, #07132a 54%, #020615);
+  background: radial-gradient(
+    ellipse at 56% 66%,
+    #090b19 0%,
+    #040611 43%,
+    #010207 80%
+  );
 }
 header,
 strong,
@@ -268,12 +271,7 @@ dialog p {
     margin-top: 9px;
   }
 }
-main {
-  background:
-    radial-gradient(ellipse at 61% 78%, #b67e955c, transparent 39%),
-    radial-gradient(ellipse at 52% 69%, #403a70, transparent 66%),
-    linear-gradient(#060917, #121733 48%, #28213c 78%, #090916 90%);
-}
+
 body {
   color: #fce4c7;
 }
@@ -335,11 +333,7 @@ footer {
     background-position: center;
   }
 }
-main {
-  background:
-    radial-gradient(ellipse at 62% 76%, #ffad8788, transparent 44%),
-    linear-gradient(#040716, #111735 37%, #443c72 63%, #b58599 79%, #151831);
-}
+
 .horizon {
   position: absolute;
   inset: 0;
@@ -400,6 +394,7 @@ textarea:focus {
 #shade:before {
   content: "";
   position: absolute;
+  opacity: 0.12;
   inset: -240px -295px -350px;
   background: radial-gradient(
     ellipse closest-side at 50% 64%,
@@ -408,11 +403,7 @@ textarea:focus {
     transparent 100%
   );
 }
-main {
-  background:
-    radial-gradient(ellipse at 62% 76%, #ffad874d, transparent 44%),
-    linear-gradient(#040716, #111735 37%, #393562 63%, #ac7e96 79%, #151831);
-}
+
 .orb.landed:before {
   content: "";
   position: absolute;
@@ -590,22 +581,34 @@ aside b {
   scale: 1.24;
   rotate: -9deg;
 }
-.veil {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(0deg, #050619f7, transparent 24%),
-    radial-gradient(
-      ellipse 28% 42% at 20% 49%,
-      #0b0c24eb,
-      #0a1022ad 53%,
-      transparent
-    );
+
+.horizon {
+  opacity: 0.115;
 }
-@media (max-width: 759px) {
-  .veil {
-    background: linear-gradient(0deg, #040616, transparent 28%);
-  }
+html,
+body {
+  background: #010207;
+}
+header,
+footer {
+  filter: brightness(0.44) saturate(0.62);
+  transition: filter 0.4s ease;
+}
+header:hover,
+footer:hover,
+header:focus-within,
+footer:focus-within {
+  filter: none;
+}
+section {
+  background: #0c0e197d;
+  border-color: #eadbc62b;
+  box-shadow: none;
+}
+section .gold {
+  background: #c9b59b;
+  color: #10101a;
+}
+aside {
+  text-shadow: none;
 }
