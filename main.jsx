@@ -1,3 +1,4 @@
+import {useWishes,configured} from "./backend"
 import Horizon from "./Horizon";
 import React, { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -37,12 +38,16 @@ function Ball({ c }) {
   return <i style={{ "--color": colors[c] }} />;
 }
 function App() {
-  const state = useRef({ angle: 0, zoom: 1, touches: new Map() }).current;
-  const [items, setItems] = useState(
+  const state = useRef({ angle: 0, zoom: 1, target:1, touches: new Map() }).current;
+  const [local, setItems] = useState(
     () => JSON.parse(localStorage.getItem(key)) ?? defaults,
   );
-  const [snow, setSnow] = useState(true),
-    [rotate, setRotate] = useState(true);
+  const {rows,uid,status,write}=useWishes()
+  const items=[...local,...rows]
+  const [pending,setPending]=useState(false),[error,setError]=useState('')
+  const locked=o=>o?.owner_id&&o.owner_id!==uid
+  const [snow, setSnow] = useState(!matchMedia("(prefers-reduced-motion: reduce)").matches),
+    [rotate, setRotate] = useState(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [edit, setEdit] = useState(null),
     [ghost, setGhost] = useState(null);
   const dialog = useRef();
@@ -50,22 +55,40 @@ function App() {
     if (edit) dialog.current.showModal();
   }, [!!edit]);
   function close() {
-    dialog.current.close();
+    setError("");dialog.current.close();
     setEdit(null);
     state.busy = false;
   }
-  function save(next) {
-    localStorage.setItem(key, JSON.stringify(next));
-    setItems(next);
-    const placed=next.find(o=>!items.includes(o));if(placed){state.pause=performance.now()+2800;requestAnimationFrame(()=>document.getElementById(placed.id)?.animate([{filter:"brightness(3) drop-shadow(0 0 10px gold)"},{filter:"none"}],2000))}
-    close();
+  async function save(next) {
+    if(pending)return
+    const placed=next.find(o=>!items.includes(o))
+    const target=placed||items.find(o=>!next.includes(o))
+    if(!target||locked(target))return
+    let id=target.id
+    setPending(true)
+    try{
+      if(target.owner_id||(configured&&!items.some(o=>o.id===id))){
+       id=await write(target,!placed)
+      }else{
+       const updated=next.filter(o=>!o.owner_id)
+       localStorage.setItem(key, JSON.stringify(updated))
+       setItems(updated)
+      }
+      if(placed){
+       state.pause=performance.now()+3200
+       requestAnimationFrame(()=>document.getElementById(id)?.classList.add("landed"))
+      }
+      close()
+    }catch{
+      setError("保存失败，请检查网络和权限后重试")
+    }finally{setPending(false)}
   }
   function add(c = 0, t = 0.36 + Math.random() * 0.5, a = 0) {
     state.busy = true;
     setEdit({ c, t, a: a - state.angle, msg: "", id: "wish" + Date.now() });
   }
   function zoom(f) {
-    state.zoom = Math.max(0.65, Math.min(1.8, state.zoom * f));
+    state.target = Math.max(0.65, Math.min(1.8, state.target * f));
   }
   function distance() {
     const [a, b] = state.touches.values();
@@ -89,6 +112,7 @@ function App() {
       return;
     }
     if (p.obj) {
+      if(locked(p.obj))return;
       if (Math.hypot(p.x - x, p.y - y) > 5) {
         p.moved = true;
         setGhost({ x, y, c: p.obj.c });
@@ -104,7 +128,7 @@ function App() {
     state.busy = !!state.touches.size;
     setGhost(null);
     if (!p?.obj || e.type === "pointercancel") return;
-    const o = p.obj;
+    const o = p.obj; if(locked(o)&&p.moved)return;
     if (!p.moved) {
       if (o.id) {
         state.busy = true;
@@ -122,7 +146,7 @@ function App() {
     if (o.id)
       save(
         items.map((b) =>
-          b === o ? { ...o, a: a - state.angle, t: height } : b,
+          b.id === o.id ? { ...o, a: a - state.angle, t: height } : b,
         ),
       );
     else add(o.c, height, a);
@@ -155,7 +179,7 @@ function App() {
         onPointerDown={(e) => down(e)}
         onWheel={(e) => zoom(Math.exp(-e.deltaY * 0.001))}
       >
-        <Horizon/>
+        <Horizon/><div id="shade"/>
         <Canvas
           gl={{antialias:false}} orthographic
           camera={{ position: [0, 0, 1000], near: 0.1, far: 3000 }}
@@ -203,7 +227,7 @@ function App() {
       </div>
       {items.map((o) => (
         <button
-          className="orb"
+          onAnimationEnd={e=>e.currentTarget.classList.remove("landed")} className="orb"
           key={o.id}
           id={o.id}
           aria-label="查看祝福"
@@ -238,7 +262,8 @@ function App() {
           <Mouse /> 拖动旋转 · 缩放查看 · 拖拽挂饰上树
         </p>
       </footer>
-      <dialog ref={dialog} onCancel={close}>
+      {error&&!edit&&<output role="alert">{error}</output>}
+      <dialog ref={dialog} onCancel={e=>{if(pending)e.preventDefault();else close()}}>
         {edit && (
           <form
             onSubmit={(e) => {
@@ -251,31 +276,31 @@ function App() {
                 );
             }}
           >
-            <button type="button" title="关闭" onClick={close}>
+            <button type="button" disabled={pending} title="关闭" onClick={close}>
               <X />
             </button>
             <h2>{existing ? "圣诞祝福" : "写下心愿"}</h2>
-            <div>{palette()}</div>
+            {!locked(edit)&&<div>{palette()}</div>}
             <textarea
-              required
+              readOnly={!!locked(edit)||pending} required
               maxLength={120}
               placeholder="想把什么祝福挂在树上？"
               value={edit.msg}
               onChange={(e) => setEdit({ ...edit, msg: e.target.value })}
             />
-            <p>心愿仅保存在当前浏览器</p>
-            {existing && (
+            <p>{error|| (pending?"正在保存…":locked(edit)?"来自另一位访客":configured&&(!existing||edit.owner_id)?"所有访客可见 · "+status:"心愿仅保存在当前浏览器")}</p>
+            {existing && !locked(edit)&&(
               <button
                 type="button"
-                title="移除挂饰"
+                disabled={pending} title="移除挂饰"
                 onClick={() => save(items.filter((o) => o.id !== edit.id))}
               >
                 <Trash2 />
               </button>
             )}
-            <button disabled={!edit.msg.trim()} className="gold">
+            {!locked(edit)&&<button disabled={pending||!edit.msg.trim()} className="gold">
               {existing ? "保存祝福" : "挂上圣诞树"}
-            </button>
+            </button>}
           </form>
         )}
       </dialog>

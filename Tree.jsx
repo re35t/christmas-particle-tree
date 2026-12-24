@@ -38,7 +38,7 @@ function cloud(kind) {
           const f=Math.sqrt(rand()), bend=f*f
           const a=angle+.65*bend+.12*rand()
           const t=h-(.10+.09*h)*(1-f)+.032*Math.sin(f*5)+.035*Math.sin(angle*3)*f+.023*rand()
-          polar(f*length,a,.5-t,shade<.22?'#ffbbaa':shade<.48?'#bfa8ff':'#85caff',.6+rand()*2.5,(.22+rand()*1.04)*f)
+          polar(f*length,a,.5-t,shade<.22?'#ffbbaa':shade<.48?'#bfa8ff':'#85caff',.6+rand()*2.5,(.31+rand()*1.23)*f)
         }
       }
     }
@@ -46,7 +46,7 @@ function cloud(kind) {
     for(let i=0;i<3550;i++){
       const t=Math.sqrt(rand()),a=t*3.7*tau+.6
       const drift=(rand()-.5)*(.02+rand()**4*.24)
-      polar(radius(t)*1.12+drift*.19,a,.5-t+.045*Math.sin(a)+drift*.48,'#ffba76',1+rand()*2.6,.45+rand())
+      polar(radius(t)*1.12+drift*.19,a,.5-t+.03*Math.sin(a)+drift*.48,'#ffbe80',1+rand()*2.6,.45+rand())
     }
     for(let i=0;i<340;i++){
       const t=Math.sqrt(rand())
@@ -100,15 +100,15 @@ function cloud(kind) {
     ${kind === "snow" ? "p.y=mod(p.y+1.-time*.009*diameter,2.)-1.;p.x+=.03*sin(time*.4+p.z*20.);" : ""}
     vec4 mv=modelViewMatrix*vec4(p,1.);
     v=tint*(.78+.22*sin(time*2.+position.x*1234.));
-    ${kind === "tree" ? "v*=.045+.955*smoothstep(-.045,.056,(mv.z+1000.)/500.);" : ""}
+    ${kind === "tree" ? "v*=.16+.84*smoothstep(-.045,.056,(mv.z+1000.)/500.);" : ""}
     gl_Position=projectionMatrix*mv;
-    gl_PointSize=max(1.4,diameter*scale)*2.96;
+    gl_PointSize=max(1.4,diameter*scale)*3.32;
    }`,
       fragmentShader: `
    varying vec3 v;
    void main(){
     float r=length(gl_PointCoord-.5)*2.;
-    gl_FragColor=vec4(v*(exp(-r*r*39.)+.16*exp(-r*r*4.8)),0.);
+    gl_FragColor=vec4(v*(exp(-r*r*39.)+.19*exp(-r*r*4.8)),0.);
    }`,
     }),
   );
@@ -121,10 +121,11 @@ export default function Tree({ state, items, snow, rotate }) {
     [],
   );
   useFrame(({ size, gl, clock }, dt) => {
+    state.zoom=T.MathUtils.damp(state.zoom,state.target,12,dt)
     const { width: w, height: h } = size,
       { x, y, s } = layout(w, h),
       k = s * state.zoom;
-    if (rotate && !state.busy && !(state.pause>performance.now())) state.angle += Math.min(dt, 0.05) * 0.085;
+    if (rotate && !state.busy && !(state.pause>performance.now())) state.angle += Math.min(dt, 0.1) * 0.09;
     ref.current.position.set(x - w / 2, h / 2 - y, 0);
     ref.current.scale.setScalar(k);
     tree.rotation.y = state.angle;
@@ -132,9 +133,10 @@ export default function Tree({ state, items, snow, rotate }) {
     flakes.scale.setScalar(h);
     for (const p of [tree, ground, flakes]) {
       p.material.uniforms.scale.value =
-        gl.getPixelRatio() * (p === flakes ? 0.74 : Math.max(0.66, k / 530));
+        gl.getPixelRatio() * (p === flakes ? 0.74 : Math.max(0.73, k / 485));
       if (p !== flakes || snow) p.material.uniforms.time.value += dt;
     }
+    document.getElementById("shade").style.transform="translate("+x+"px,"+y+"px) scale("+k/500+")"
     const star = document.getElementById("star");
     star.style.transform =
       "translate(" + x + "px," + (y - k * 0.53) + "px) scale(" + k / 540 + ")";
@@ -150,7 +152,7 @@ export default function Tree({ state, items, snow, rotate }) {
         "px," +
         (y + k * (o.t - 0.5 + 0.085 * r * z)) +
         "px) scale(" +
-        Math.max(0.56, k / 735) * (0.92 + 0.14 * z) +
+        Math.max(0.69, k / 700) * (0.92 + 0.14 * z) +
         ")";
       el.style.opacity = z < -0.24 ? 0 : Math.min(1,(z+.24)*3);
       el.style.pointerEvents = z < -0.24 ? "none" : "auto";

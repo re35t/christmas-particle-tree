@@ -340,3 +340,10 @@ dialog[open]{animation:enter .45s both}
 @keyframes enter{from{opacity:0;transform:translateY(14px)}}
 h2{font:22px serif;letter-spacing:4px}
 textarea:focus{outline:1px solid #eac198}
+#shade{position:absolute;top:0;left:0;pointer-events:none}
+#shade:before{content:'';position:absolute;inset:-240px -295px -350px;background:radial-gradient(ellipse closest-side at 50% 64%,#090d2cf2,#12133899 61%,transparent 100%)}
+main{background:radial-gradient(ellipse at 62% 76%,#ffad874d,transparent 44%),linear-gradient(#040716,#111735 37%,#393562 63%,#ac7e96 79%,#151831)}
+.orb.landed:before{content:"";position:absolute;inset:-19px;border:1.5px solid #ffe2b1;border-radius:50%;box-shadow:0 0 10px #ffdeab,inset 0 0 9px #ffdeab;animation:signal 1.5s ease-out 2}
+@keyframes signal{from{transform:scale(.62)}to{transform:scale(2.5);opacity:0}}
+output{position:absolute;bottom:20%;left:50%;translate:-50%;background:#190f24;padding:12px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
