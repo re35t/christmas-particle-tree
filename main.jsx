@@ -1,4 +1,4 @@
-import {useWishes,configured} from "./backend"
+import { useWishes, configured } from "./backend";
 import Horizon from "./Horizon";
 import React, { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -38,16 +38,27 @@ function Ball({ c }) {
   return <i style={{ "--color": colors[c] }} />;
 }
 function App() {
-  const state = useRef({ angle: 0, zoom: 1, target:1, touches: new Map() }).current;
+  const state = useRef({
+    angle: 0,
+    zoom: 1,
+    target: 1,
+    touches: new Map(),
+  }).current;
   const [local, setItems] = useState(
     () => JSON.parse(localStorage.getItem(key)) ?? defaults,
   );
-  const {rows,uid,status,write}=useWishes()
-  const items=[...local,...rows]
-  const [pending,setPending]=useState(false),[error,setError]=useState('')
-  const locked=o=>o?.owner_id&&o.owner_id!==uid
-  const [snow, setSnow] = useState(!matchMedia("(prefers-reduced-motion: reduce)").matches),
-    [rotate, setRotate] = useState(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const { rows, uid, status, write } = useWishes();
+  const items = [...local, ...rows];
+  const [landed, setLanded] = useState("");
+  const [pending, setPending] = useState(false),
+    [error, setError] = useState("");
+  const locked = (o) => o?.owner_id && o.owner_id !== uid;
+  const [snow, setSnow] = useState(
+      !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    ),
+    [rotate, setRotate] = useState(
+      !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    );
   const [edit, setEdit] = useState(null),
     [ghost, setGhost] = useState(null);
   const dialog = useRef();
@@ -55,33 +66,36 @@ function App() {
     if (edit) dialog.current.showModal();
   }, [!!edit]);
   function close() {
-    setError("");dialog.current.close();
+    setError("");
+    dialog.current.close();
     setEdit(null);
     state.busy = false;
   }
   async function save(next) {
-    if(pending)return
-    const placed=next.find(o=>!items.includes(o))
-    const target=placed||items.find(o=>!next.includes(o))
-    if(!target||locked(target))return
-    let id=target.id
-    setPending(true)
-    try{
-      if(target.owner_id||(configured&&!items.some(o=>o.id===id))){
-       id=await write(target,!placed)
-      }else{
-       const updated=next.filter(o=>!o.owner_id)
-       localStorage.setItem(key, JSON.stringify(updated))
-       setItems(updated)
+    if (pending) return;
+    const placed = next.find((o) => !items.includes(o));
+    const target = placed || items.find((o) => !next.includes(o));
+    if (!target || locked(target)) return;
+    let id = target.id;
+    setPending(true);
+    try {
+      if (target.owner_id || (configured && !items.some((o) => o.id === id))) {
+        id = await write(target, !placed);
+      } else {
+        const updated = next.filter((o) => !o.owner_id);
+        localStorage.setItem(key, JSON.stringify(updated));
+        setItems(updated);
       }
-      if(placed){
-       state.pause=performance.now()+3200
-       requestAnimationFrame(()=>document.getElementById(id)?.classList.add("landed"))
+      if (placed) {
+        state.pause = performance.now() + 3200;
+        setLanded(id);
       }
-      close()
-    }catch{
-      setError("保存失败，请检查网络和权限后重试")
-    }finally{setPending(false)}
+      close();
+    } catch {
+      setError("保存失败，请检查网络和权限后重试");
+    } finally {
+      setPending(false);
+    }
   }
   function add(c = 0, t = 0.36 + Math.random() * 0.5, a = 0) {
     state.busy = true;
@@ -95,6 +109,7 @@ function App() {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
   function down(e, obj) {
+    if (pending) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     state.busy = true;
     state.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, obj });
@@ -112,7 +127,7 @@ function App() {
       return;
     }
     if (p.obj) {
-      if(locked(p.obj))return;
+      if (locked(p.obj)) return;
       if (Math.hypot(p.x - x, p.y - y) > 5) {
         p.moved = true;
         setGhost({ x, y, c: p.obj.c });
@@ -128,7 +143,8 @@ function App() {
     state.busy = !!state.touches.size;
     setGhost(null);
     if (!p?.obj || e.type === "pointercancel") return;
-    const o = p.obj; if(locked(o)&&p.moved)return;
+    const o = p.obj;
+    if (locked(o) && p.moved) return;
     if (!p.moved) {
       if (o.id) {
         state.busy = true;
@@ -179,11 +195,13 @@ function App() {
         onPointerDown={(e) => down(e)}
         onWheel={(e) => zoom(Math.exp(-e.deltaY * 0.001))}
       >
-        <Horizon/><div id="shade"/>
+        <Horizon />
+        <div id="shade" />
         <Canvas
-          gl={{antialias:false}} orthographic
+          gl={{ antialias: false }}
+          orthographic
           camera={{ position: [0, 0, 1000], near: 0.1, far: 3000 }}
-          dpr={[1, 1.6]}
+          dpr={[1, 1.35]}
         >
           <Tree {...{ items, state, snow, rotate }} />
         </Canvas>
@@ -217,17 +235,28 @@ function App() {
       </header>
       <aside>
         <em>✦　 CHRISTMAS EVE　 ✦</em>
-        Silent <br/><b>Night</b><small>愿 星 光 照 亮 你 的 心 愿</small>
+        Silent <br />
+        <b>Night</b>
+        <small>愿 星 光 照 亮 你 的 心 愿</small>
       </aside>
       <div id="star">
         <svg viewBox="0 0 100 100">
-          <path fill="#ffdfac" d="M50 0L55 41 82 18 59 46 100 50 59 54 82 82 55 59 50 100 45 59 18 82 41 54 0 50 41 46 18 18 45 41Z"/>
-          <path fill="white" d="M50 9L54 46 90 50 54 54 50 91 46 54 10 50 46 46Z"/>
+          <path
+            fill="#ffdfac"
+            d="M50 0L55 41 82 18 59 46 100 50 59 54 82 82 55 59 50 100 45 59 18 82 41 54 0 50 41 46 18 18 45 41Z"
+          />
+          <path
+            fill="white"
+            d="M50 9L54 46 90 50 54 54 50 91 46 54 10 50 46 46Z"
+          />
         </svg>
       </div>
       {items.map((o) => (
         <button
-          onAnimationEnd={e=>e.currentTarget.classList.remove("landed")} className="orb"
+          onAnimationEnd={() => {
+            if (o.id === landed) setLanded("");
+          }}
+          className={landed === o.id ? "orb landed" : "orb"}
           key={o.id}
           id={o.id}
           aria-label="查看祝福"
@@ -262,8 +291,14 @@ function App() {
           <Mouse /> 拖动旋转 · 缩放查看 · 拖拽挂饰上树
         </p>
       </footer>
-      {error&&!edit&&<output role="alert">{error}</output>}
-      <dialog ref={dialog} onCancel={e=>{if(pending)e.preventDefault();else close()}}>
+      {error && !edit && <output role="alert">{error}</output>}
+      <dialog
+        ref={dialog}
+        onCancel={(e) => {
+          if (pending) e.preventDefault();
+          else close();
+        }}
+      >
         {edit && (
           <form
             onSubmit={(e) => {
@@ -276,31 +311,49 @@ function App() {
                 );
             }}
           >
-            <button type="button" disabled={pending} title="关闭" onClick={close}>
+            <button
+              type="button"
+              disabled={pending}
+              title="关闭"
+              onClick={close}
+            >
               <X />
             </button>
             <h2>{existing ? "圣诞祝福" : "写下心愿"}</h2>
-            {!locked(edit)&&<div>{palette()}</div>}
+            {!locked(edit) && <div>{palette()}</div>}
             <textarea
-              readOnly={!!locked(edit)||pending} required
+              readOnly={!!locked(edit) || pending}
+              required
               maxLength={120}
               placeholder="想把什么祝福挂在树上？"
               value={edit.msg}
               onChange={(e) => setEdit({ ...edit, msg: e.target.value })}
             />
-            <p>{error|| (pending?"正在保存…":locked(edit)?"来自另一位访客":configured&&(!existing||edit.owner_id)?"所有访客可见 · "+status:"心愿仅保存在当前浏览器")}</p>
-            {existing && !locked(edit)&&(
+            <p>
+              {error ||
+                (pending
+                  ? "正在保存…"
+                  : locked(edit)
+                    ? "来自另一位访客"
+                    : configured && (!existing || edit.owner_id)
+                      ? "所有访客可见 · " + status
+                      : "心愿仅保存在当前浏览器")}
+            </p>
+            {existing && !locked(edit) && (
               <button
                 type="button"
-                disabled={pending} title="移除挂饰"
+                disabled={pending}
+                title="移除挂饰"
                 onClick={() => save(items.filter((o) => o.id !== edit.id))}
               >
                 <Trash2 />
               </button>
             )}
-            {!locked(edit)&&<button disabled={pending||!edit.msg.trim()} className="gold">
-              {existing ? "保存祝福" : "挂上圣诞树"}
-            </button>}
+            {!locked(edit) && (
+              <button disabled={pending || !edit.msg.trim()} className="gold">
+                {existing ? "保存祝福" : "挂上圣诞树"}
+              </button>
+            )}
           </form>
         )}
       </dialog>

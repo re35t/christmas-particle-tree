@@ -12,3 +12,18 @@ Interactive 3D particle Christmas tree with draggable ornaments and wishes.
 拖动背景旋转，滚轮或双指缩放。点击底栏彩球或拖到树上即可写下心愿。点击已有挂饰可查看、编辑或移除祝福，拖动可以重新摆放。心愿保存在本浏览器当前站点的 localStorage，清除站点数据会恢复默认挂饰。
 
 视觉与交互参考 [Galaxy Christmas Tree](https://github.com/zwxll/galaxy-christmas-tree) 和 [Elevate North](https://elevatenorth.studio/christmas-tree/)。
+
+## Silent Night · 云端心愿
+
+未配置时仍使用本机模式。旧留言和示例装饰始终保存在当前浏览器，不自动公开。云端模式下，新写的心愿向所有访客公开。只展示最新 200 条，早期记录仍留在数据库。匿名身份依赖本浏览器会话，清除站点数据或换设备会失去修改权限。正式对外开放前应评估验证码、限流和内容审核。
+
+1. 在目标 Supabase 项目启用 Anonymous Sign-Ins。
+2. 执行 `supabase/migrations/202612240001_ornaments.sql` 一次，创建 ornaments、RLS 策略及 Realtime 发布。
+3. 将 .env.example 复制为 .env.local，填入对应项目的 sb_publishable_ 开头的公开密钥。切勿向 Vite 提供服务端密钥。重启开发服务或重新构建。
+4. 在两个独立浏览器会话打开同一应用。在 A 新建留言，确认 B 无需刷新即可阅读。B 不能改动 A 的挂饰。A 拖动、编辑或删除之后，B 应同步变化。断网写入应提示失败。
+
+## 艺术方向与验证
+
+[Three.js sprites](https://threejs.org/examples/webgl_points_sprites.html) 的加色叠绘适合小范围星光。[Particle Love](https://www.awwwards.com/sites/particle-love) 启发了以粒子为主角的取景。[Codrops](https://tympanus.net/codrops/2019/01/17/interactive-particles-with-three-js/) 提供了把连续粒子运动交给着色器的思路。
+
+三轮独立评审见 docs/reviews。第一轮试验紫金色和分层枝条，第二轮引入山谷剪影，第三轮在树后压暗天光。最终保留第三轮的物体层次，缩小次要光点的绘制范围，限制像素比，并加强新挂饰定位。帧间隔来自 Chromium SwiftShader 截图期间的 requestAnimationFrame 样本，不能代表真机表现。
