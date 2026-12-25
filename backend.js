@@ -201,3 +201,89 @@ export function useWishes() {
 
   return { rows, uid, status, loaded, write };
 }
+
+
+// Subscribe only while a single ornament's dialog is open.
+export function useReplies(ornamentId) {
+  const [thread, setThread] = useState({ rows: [], count: null, loading: true, error: "" });
+  const refresh = useRef(async () => {});
+  useEffect(() => {
+    if (!client || !ornamentId) return;
+    let active = true;
+    let db, channel, timer;
+    let version = 0;
+    async function read() {
+      const current = ++version;
+      try {
+        const { data, count, error } = await db
+          .from("ornament_replies")
+          .select("id,msg,created_at", { count: "exact" })
+          .eq("ornament_id", ornamentId)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .limit(100);
+        if (error) throw error;
+        if (active && current === version) {
+          const rows = (data || []).map((r) => ({ ...r, msg: sanitizeMessage(r.msg) })).reverse();
+          setThread({ rows, count: count ?? rows.length, loading: false, error: "" });
+        }
+      } catch {
+        if (active && current === version) {
+          setThread((previous) => ({ ...previous, loading: false, error: "回复加载失败，请重试" }));
+        }
+      }
+    }
+    client.then((instance) => {
+      if (!active) return;
+      db = instance;
+      refresh.current = read;
+      channel = db
+        .channel("replies:" + ornamentId + ":" + Math.random().toString(36).slice(2))
+        .on("postgres_changes", {
+          event: "INSERT", schema: "public", table: "ornament_replies",
+          filter: "ornament_id=eq." + ornamentId,
+        }, () => {
+          clearTimeout(timer);
+          timer = setTimeout(read, 120);
+        })
+        .subscribe((status) => { if (active && status === "SUBSCRIBED") read(); });
+      read();
+    }).catch(() => {
+      if (active) setThread((previous) => ({ ...previous, loading: false, error: "回复加载失败，请重试" }));
+    });
+    const resume = () => refresh.current();
+    window.addEventListener("online", resume);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      refresh.current = async () => {};
+      if (channel && db) db.removeChannel(channel);
+      window.removeEventListener("online", resume);
+    };
+  }, [ornamentId]);
+
+  async function reply(raw) {
+    const msg = sanitizeMessage(raw);
+    if (!msg || msg.length > 120) throw new Error("回复内容需在 1 到 120 个字符之间");
+    if (!client || !ornamentId) throw new Error("云端回复暂不可用");
+    const db = await client;
+    const session = await db.auth.getSession();
+    if (session.error) throw new Error("匿名身份验证失败，请重试");
+    if (!session.data.session) {
+      const { error } = await db.auth.signInAnonymously();
+      if (error) throw new Error("匿名身份验证失败，请重试");
+    }
+    const { error } = await db.from("ornament_replies").insert({ ornament_id: ornamentId, msg });
+    if (error) {
+      if (error.code === "23514") {
+        if (error.message.includes("上限")) throw new Error("每人每个挂饰最多回复 12 条");
+        if (error.message.includes("频繁")) throw new Error("发送过于频繁，请稍后再试");
+        throw new Error("回复内容需在 1 到 120 个字符之间");
+      }
+      if (error.code === "23503") throw new Error("这条心愿已被移除");
+      throw new Error("回复发送失败，请检查网络后重试");
+    }
+    await refresh.current();
+  }
+  return { ...thread, retry: () => refresh.current(), reply };
+}
