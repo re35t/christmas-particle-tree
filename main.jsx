@@ -49,9 +49,16 @@ function Scene({ tree, source }) {
     target: 1,
     touches: new Map(),
   }).current;
-  const [local, setItems] = useState(() =>
-    tree ? [] : (JSON.parse(localStorage.getItem(key)) ?? defaults),
-  );
+  const [local, setItems] = useState(() => {
+    // Cloud trees must not depend on legacy data in this browser.
+    if (tree || configured) return [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      return Array.isArray(saved) ? saved : defaults;
+    } catch {
+      return defaults;
+    }
+  });
   const { rows, uid, status, write } = source;
   const items = configured ? rows : local;
   const [landed, setLanded] = useState("");
@@ -254,8 +261,10 @@ function Scene({ tree, source }) {
       <Jewels />
       <header>
         <strong>
-          <TreePine />{" "}
-          <a href="#/">{tree?.isOwner ? "我的圣诞树" : "星愿圣诞树"}</a>
+          <a href="#/" aria-label={tree ? "返回公共树" : "星愿圣诞树"}>
+            <TreePine aria-hidden="true" />
+            <span>{tree?.isOwner ? "我的圣诞树" : "星愿圣诞树"}</span>
+          </a>
         </strong>
         {configured && <TreeMenu tree={tree} />}
         <button title="重播开场" onClick={replay}>

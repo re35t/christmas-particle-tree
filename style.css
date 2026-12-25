@@ -953,6 +953,29 @@ header strong a,
   text-decoration: none;
   pointer-events: auto;
 }
+header strong a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+header strong a:focus-visible {
+  outline: 2px solid var(--gold-primary);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+/* Safari on touch devices magnifies fields below 16px when focusing. */
+@media (pointer: coarse), (max-width: 759px) {
+  dialog input,
+  dialog textarea {
+    font-size: 16px;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
 header button.tree-link,
 .personal button:not(.modal-close) {
   width: auto;
@@ -1022,8 +1045,10 @@ header button.tree-link {
   place-items: center;
 }
 @media (max-width: 540px) {
-  header:has(.tree-link) strong {
-    font-size: 0;
+  header:has(.tree-link) strong a span {
+    display: none;
+  }
+  header:has(.tree-link) strong a {
     gap: 0;
   }
   header:has(.tree-link) {

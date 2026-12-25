@@ -50,3 +50,7 @@ GitHub Pages 构建从仓库 Actions 变量 VITE_SUPABASE_PUBLISHABLE_KEY 读取
 所有个人树操作都请求 `POST /functions/v1/trees`，请求体为 `{op,token?,payload?,proof?}`。分享码只进请求体，禁止记录请求体和 Authorization。read 公开读取，mine 查询本人，create 校验 Turnstile，edit/rotate/delete 管理树，add/update/remove 管理心愿。服务端从会话提取身份，写请求必须匹配树主。每个身份一棵树，每树 200 个心愿，每分钟 30 次管理或心愿写入，每 IP 每小时 5 次建树。上限在迁移函数中配置，达到 800 棵时 PostgreSQL 输出容量警告，可在日志系统订阅 `Personal tree capacity`，1000 棵时暂停创建。物理表会增加备份和迁移开销，扩容前应压测。后续变更参考 `supabase/maintenance/upgrade.sql.example`。
 
 可另用 Deno 执行 `deno test --node-modules-dir=none --allow-env tests/edge.ts`，模拟 Auth 与 Turnstile 测试网关。
+
+### iPhone Safari 回归测试
+
+安装 WebKit（`npx playwright install webkit`；Linux 如缺系统库可使用 `npx playwright install-deps webkit`），执行 `npm run test:mobile`。测试使用本地 Vite 和模拟后端，不会写入线上心愿；覆盖小屏、常规 iPhone 及横屏的返回导航、输入字号、排版和旧缓存异常。
