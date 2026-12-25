@@ -13,7 +13,6 @@ import {
   X,
   Mouse,
   Trash2,
-  Mail,
 } from "lucide-react";
 import "@fontsource/cormorant-garamond/latin-400.css";
 import "@fontsource/cormorant-garamond/latin-400-italic.css";
@@ -301,7 +300,6 @@ function App() {
           }}
         >
           <Ball c={o.c} />
-          {!o.isPreset && o.id.startsWith("wish") && <Mail />}
         </button>
       ))}
       {ghost && (
