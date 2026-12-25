@@ -198,27 +198,29 @@ function cloud(kind) {
     ${
       kind === "tree"
         ? `
-    // A steady ascending current along the golden spiral, with local
-    // nonrigid curls in the blue/violet branches. These move even with
-    // automatic tree rotation disabled.
+    // Subtle independent star-dust motion. Keep the silhouette and the
+    // original rotating tree; each point drifts around its own rest position.
     if(flowTime>0.){
-      float strength=smoothstep(0.,1.6,flowTime);
+      float strength=smoothstep(0.,2.4,flowTime);
+      float localPhase=position.x*37.+position.z*29.+position.y*11.;
       if(flow.x>=0.){
-        float h=fract(flow.x-flowTime*.045);
+        // Bounded drift along the original golden helix, not a full-height wrap.
+        float h=clamp(flow.x+.006*strength*sin(flowTime*.58+localPhase),0.,1.);
         float a=h*3.7*6.2831853+.6;
         float r=(.39*h+.009)*1.12+flow.y*.19;
         p=vec3(r*sin(a),.5-h+.03*sin(a)+flow.y*.48,r*cos(a));
-        flowFade=smoothstep(0.,.035,h)*(1.-smoothstep(.955,1.,h));
-        flowFade*=.78+.22*sin(a*2.4-flowTime*2.1);
+        p.y+=.007*strength*sin(flowTime*.76+localPhase*1.17);
+        flowFade=1.+.06*strength*sin(a*2.4-flowTime*.55+localPhase*.2);
       }else{
         float h=clamp(.5-position.y,0.,1.);
-        float wave=sin(h*15.-flowTime*1.7+position.x*8.+position.z*7.);
-        float curl=.17*strength*wave;
-        float pulse=sin(h*22.-flowTime*2.3+position.z*13.);
+        float wave=sin(h*11.-flowTime*.6+position.x*10.+position.z*7.);
+        float curl=.055*strength*wave;
+        float pulse=sin(flowTime*.48+localPhase);
+        float bob=sin(flowTime*.76+localPhase*1.3)+.35*sin(flowTime*.37+localPhase*.71);
         p.xz=mat2(cos(curl),sin(curl),-sin(curl),cos(curl))*p.xz;
-        p.xz*=1.+.072*strength*pulse;
-        p.y+=.023*strength*wave*(.45+.55*h);
-        flowFade=1.+.22*strength*wave;
+        p.xz*=1.+.025*strength*pulse;
+        p.y+=.010*strength*bob*(.45+.55*h);
+        flowFade=1.+.07*strength*wave;
       }
     }
     if(reveal<1.){
