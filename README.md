@@ -37,3 +37,7 @@ GitHub Pages 构建从仓库 Actions 变量 VITE_SUPABASE_PUBLISHABLE_KEY 读取
 挂饰沿用数据库里的 c 字段和原有颜色索引。0 至 4 分别对应鎏金红球、金星、翡翠铃铛、冰晶雪花和玫瑰爱心。旧留言和位置不需要迁移。
 
 新一轮视觉评审见 docs/arrival。参考 [Three.js 动态粒子](https://threejs.org/examples/webgl_points_dynamic.html) 的逐点位移、[The Boat](https://www.awwwards.com/sites/the-boat) 的分层叙事和 [Codrops](https://tympanus.net/codrops/2019/01/17/interactive-particles-with-three-js/) 的时间驱动着色器。采用第三轮的生长前沿与重播时序。进一步在顶部减弱雪花、加深按钮底色，并在入场后跳过粒子生长计算。
+
+## 雪夜小镇
+
+点击「逛小镇」或打开 `#/village` 进入单人游戏。[操作说明与截图](docs/winter/README.md)

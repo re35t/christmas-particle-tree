@@ -239,6 +239,7 @@ function App() {
         <strong>
           <TreePine /> 星愿圣诞树
         </strong>
+        <button className="visit" onClick={() => location.hash = "/village"}>逛小镇</button>
         <button title="重播开场" onClick={replay}>
           <RotateCcw />
         </button>

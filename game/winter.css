@@ -1,0 +1,203 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #273757;
+  color: #fff9e9;
+  font:
+    15px system-ui,
+    sans-serif;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+  cursor: crosshair;
+  -webkit-touch-callout: none;
+}
+.top,
+.controls {
+  position: fixed;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+.top {
+  top: 0;
+  padding: calc(16px + env(safe-area-inset-top)) 5vw 40px;
+  background: linear-gradient(#0e1d3cb0, transparent);
+  text-shadow: 0 2px 6px #0e1d3c;
+}
+.top div {
+  margin-right: auto;
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+.top small {
+  display: block;
+  font: 10px Georgia;
+  letter-spacing: 1px;
+  color: #ffe6b7;
+}
+.top span,
+button,
+a,
+nav,
+[role="status"],
+section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #102039e8;
+  box-shadow:
+    0 6px 22px #14244038,
+    inset 0 1px #ffffff40;
+  border-radius: 30px;
+}
+.top span,
+[role="status"] {
+  padding: 9px 15px;
+  gap: 6px;
+  font-size: 13px;
+}
+a,
+button,
+nav,
+section {
+  pointer-events: auto;
+}
+a,
+button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.7;
+  flex: none;
+}
+.controls {
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  flex-direction: column;
+}
+[role="status"]:empty {
+  display: none;
+}
+nav {
+  border-radius: 26px;
+  padding: 6px;
+  gap: 3px;
+}
+nav button {
+  width: clamp(64px, 19vw, 88px);
+  height: 61px;
+  background: transparent;
+  box-shadow: none;
+  flex-direction: column;
+  border-radius: 20px;
+  font-size: 13px;
+  gap: 4px;
+}
+nav svg {
+  color: #ffdb99;
+}
+button[aria-pressed="true"],
+button:active,
+a:active {
+  background: #ffdc9f;
+  color: #382412;
+}
+button:is([aria-pressed="true"], :active) svg {
+  color: inherit;
+}
+@media (hover: hover) {
+  button:hover,
+  a:hover {
+    background-color: #426186;
+    color: white;
+  }
+}
+.stick {
+  position: fixed;
+  pointer-events: none;
+  margin: -43px;
+  width: 86px;
+  height: 86px;
+  border: 2px solid #fff9;
+  border-radius: 50%;
+  background: #18345644;
+}
+.stick i {
+  display: block;
+  margin: 24px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff9;
+}
+.shade {
+  position: fixed;
+  inset: 0;
+  background: #06112575;
+  display: grid;
+  place-items: center;
+}
+section {
+  display: block;
+  width: min(90vw, 380px);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 24px;
+  background: #142640;
+}
+section button {
+  float: right;
+}
+h2 {
+  margin: 4px 0 22px;
+  color: #ffdfad;
+}
+p {
+  display: flex;
+  gap: 12px;
+  line-height: 1.6;
+}
+p svg {
+  color: #ffdb99;
+}
+section small {
+  color: #a8bdd7;
+}
+@media (max-height: 500px) {
+  .controls {
+    bottom: 6px;
+    gap: 3px;
+  }
+  nav button {
+    height: 46px;
+    font-size: 11px;
+    gap: 1px;
+  }
+  .top {
+    padding-top: 5px;
+  }
+  .controls [role="status"] {
+    padding: 4px 10px;
+  }
+}
