@@ -1,5 +1,6 @@
 import { useWishes, configured } from "./backend";
 import Horizon from "./Horizon";
+import ReplyThread from "./ReplyThread";
 import React, { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas } from "@react-three/fiber";
@@ -399,6 +400,9 @@ function App() {
               </div>
             )}
           </form>
+        )}
+        {existing && configured && /^(wish|preset)-/.test(edit.id) && (
+          <ReplyThread key={edit.id} ornamentId={edit.id.replace(/^(wish|preset)-/, "")} />
         )}
       </dialog>
     </>
