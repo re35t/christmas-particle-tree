@@ -126,12 +126,12 @@ function App() {
     state.restarting = false;
   }
   function add(c = 0, t = 0.36 + Math.random() * 0.5, a = 0) {
-    state.finished = true;
+    if (!state.settled || state.restarting || pending) return;
     state.busy = true;
     setEdit({ c, t, a: a - state.angle, msg: "", id: "wish" + Date.now() });
   }
   function zoom(f) {
-    state.finished = true;
+    if (!state.settled || state.restarting) return;
     state.target = Math.max(0.65, Math.min(1.8, state.target * f));
   }
   function distance() {
@@ -139,8 +139,7 @@ function App() {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
   function down(e, obj) {
-    state.finished = true;
-    if (pending || state.restarting) return;
+    if (!state.settled || pending || state.restarting) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     state.busy = true;
     state.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, obj });
@@ -295,7 +294,7 @@ function App() {
           {...drag}
           onPointerDown={(e) => down(e, o)}
           onClick={(e) => {
-            if (!e.detail) {
+            if (!e.detail && state.settled && !state.restarting && !pending) {
               state.busy = true;
               setEdit(o);
             }
