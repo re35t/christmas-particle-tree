@@ -1,5 +1,5 @@
 import { useWishes, configured } from "./backend";
-import Horizon from "./Horizon";
+
 import ReplyThread from "./ReplyThread";
 import React, { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -114,6 +114,8 @@ function App() {
     state.settled = false;
     state.finished = false;
     state.start = null;
+    state.townReady = false;
+    state.loadStart = null;
     state.angle = 0;
     state.target = state.zoom = 1;
     // Keep the old frame covered until the reset camera has rendered.
@@ -214,10 +216,9 @@ function App() {
         onPointerDown={(e) => down(e)}
         onWheel={(e) => zoom(Math.exp(-e.deltaY * 0.001))}
       >
-        <Horizon />
+        <img className="nordic" src={import.meta.env.BASE_URL+"advent.png"} alt="" fetchPriority="high" />
         <div id="shade" />
         <Canvas
-          shadows={!isMobile}
           gl={{ antialias: !isMobile, powerPreference: "high-performance" }}
           camera={{ position: [-7.8, 6.8, 2.3], fov: 30, near: 0.02, far: 42 }}
           dpr={isMobile ? [1, 1.15] : [1, 1.25]}

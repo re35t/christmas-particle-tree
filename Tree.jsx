@@ -288,7 +288,7 @@ export default function Tree({ state, items, snow, rotate }) {
   useFrame(({ size, gl, clock, camera, scene }, dt) => {
     const dom = (domRef.current ??= {
       header: document.querySelector("header"),
-      horizon: document.querySelector(".horizon"),
+
       veil: document.querySelector(".veil"),
       shade: document.getElementById("shade"),
       star: document.getElementById("star"),
@@ -300,57 +300,35 @@ export default function Tree({ state, items, snow, rotate }) {
     });
     state.zoom = T.MathUtils.damp(state.zoom, state.target, 12, dt);
     const now = performance.now();
-    state.start ??= now;
+    // Keep the first camera pose while the foreground loads.
+    state.loadStart ??= now;
+    if (state.townReady || now - state.loadStart > 5000) state.start ??= now;
     const duration = OPEN_DURATION;
     const t = state.finished
       ? duration
-      : Math.min(duration, (now - state.start) / 1000);
+      : Math.min(duration, (now - (state.start ?? now)) / 1000);
     const { width: w, height: h } = size,
       target = layout(w, h);
 
     // Anchor endDistance to the settled 34° lens so FOV breathing never shifts final framing.
     const endFocal = h / (2 * Math.tan(T.MathUtils.degToRad(END_FOV / 2)));
     const endDistance = endFocal / target.s;
-    const startDist = Math.max(10.6, endDistance + 6.0, endDistance * 2.2);
-    const startAlt = Math.min(
-      Math.max(6.8, endDistance * 1.45),
-      startDist * 0.645,
-    );
-
-    // Act I (0.0s – 1.85s): High-altitude establishing pause & gentle drift.
-    const pauseDrift = smootherstep(t, 0.0, 2.2);
-    const driftDist = startDist - 0.4 * pauseDrift;
-    const driftAlt = startAlt - 0.22 * pauseDrift;
-    const driftYaw = lerp(-1.28, -1.18, pauseDrift);
-
-    // Act II (1.85s – 6.4s) & Act III (6.4s – 9.6s): Sweeping crane dive & hero settle.
-    const dive = smootherstep(t, 1.55, 9.55);
-    const arcLift = dive > 0 && dive < 1 ? Math.sin(dive * Math.PI) : 0;
-    const distance = lerp(driftDist, endDistance, dive) / state.zoom;
-    const altitude =
-      (lerp(driftAlt, endDistance * 0.085, dive) + 0.85 * arcLift) / state.zoom;
-    const reach = Math.sqrt(Math.max(0, distance * distance - altitude * altitude));
-    const yaw = lerp(driftYaw, 0, dive);
-
-    // Cinema lens breathing: telephoto 30° -> ~35.15° mid-dive -> settled 34°.
-    const fovT = smootherstep(t, 1.7, 9.3);
-    const fovArc = fovT > 0 && fovT < 1 ? Math.sin(fovT * Math.PI) : 0;
-    const nextFov = lerp(30, END_FOV, fovT) + 2.85 * fovArc;
+    state.endDistance = endDistance;
+    // The square stays registered with the tree as the lamps pass out of frame.
+    const dive = smootherstep(t, .35, 8.9);
+    const distance = lerp(endDistance + 1.73, endDistance, dive) / state.zoom;
+    const altitude = distance * lerp(.119, .085, dive);
+    const reach = Math.sqrt(distance * distance - altitude * altitude);
+    const nextFov = END_FOV;
     if (Math.abs(camera.fov - nextFov) > 1e-4) {
       camera.fov = nextFov;
       camera.updateProjectionMatrix();
     }
 
-    const lookAtY = lerp(-0.32, 0, smootherstep(t, 2.1, 8.8)) - 0.04 * arcLift;
-    camera.position.set(reach * Math.sin(yaw), altitude, reach * Math.cos(yaw));
-    camera.lookAt(0, lookAtY, 0);
-
-    // Light aerial fog in Act I deepens smoothly into the intimate hero backdrop.
-    scene.fog.density = (0.052 + 0.304 * smootherstep(t, 3.8, 9.2)) * state.zoom;
-
-    const viewT = smootherstep(t, 4.8, 9.5);
-    const x = lerp(w * 0.5, target.x, viewT);
-    const y = lerp(h * 0.5, target.y, viewT);
+    camera.position.set(0, altitude, reach);
+    camera.lookAt(0, 0, 0);
+    const x = target.x;
+    const y = lerp(.58*h, target.y, dive);
     camera.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h);
     camera.updateMatrixWorld();
     state.camera = camera;
@@ -359,7 +337,7 @@ export default function Tree({ state, items, snow, rotate }) {
       h / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
     const k = currentFocal / distance;
 
-    // Tree awakens from a warm ember heart; ground magic ring precedes the crane dive.
+    // Tree awakens from a warm ember heart; ground magic ring precedes the approach.
     tree.material.uniforms.reveal.value =
       0.1 +
       0.06 * smootherstep(t, 0.0, 1.85) +
@@ -373,11 +351,6 @@ export default function Tree({ state, items, snow, rotate }) {
     if (!state.settled || t < duration) {
       if (dom.header)
         dom.header.style.opacity = 0.25 + 0.75 * smootherstep(t, 0.5, 1.8);
-      if (dom.horizon) {
-        const hp = smootherstep(t, 1.8, 9.5);
-        dom.horizon.style.transform =
-          "translateY(" + (1 - hp) * 1.8 + "%) scale(" + (1 + hp * 0.085) + ")";
-      }
       if (dom.veil) dom.veil.style.opacity = smootherstep(t, 5.4, 8.8);
       if (dom.shade) dom.shade.style.opacity = smootherstep(t, 5.6, 8.9);
       if (dom.em) {
@@ -443,7 +416,7 @@ export default function Tree({ state, items, snow, rotate }) {
         orbs.set(o.id, el);
       }
       const a = o.a + angle,
-        z = Math.cos(a - yaw),
+        z = Math.cos(a),
         r = radius(o.t) * 1.01;
       const orbReveal = smootherstep(
         t,
@@ -465,7 +438,7 @@ export default function Tree({ state, items, snow, rotate }) {
   });
   return (
     <>
-      <Village />
+      <Village state={state} />
       <primitive
         object={flakes}
         visible={snow}
