@@ -16,6 +16,7 @@ const client = configured
       createClient(url, key, {
         auth: {
           persistSession: true,
+          detectSessionInUrl: false,
           autoRefreshToken: true,
         },
       }),
@@ -287,3 +288,66 @@ export function useReplies(ornamentId) {
   }
   return { ...thread, retry: () => refresh.current(), reply };
 }
+
+export const canCreate =
+  configured && !!import.meta.env.VITE_TURNSTILE_SITE_KEY;
+
+export async function personalRequest(op, token, payload, proof) {
+  if (!configured) throw Error("个人树服务尚未配置");
+  const db = await client;
+  let {
+    data: { session },
+    error,
+  } = await db.auth.getSession();
+  if (error) throw Error("无法读取当前浏览器身份");
+  if (!session && op === "mine") return { token: null };
+  if (!session && op === "create") {
+    const login = await db.auth.signInAnonymously();
+    session = login.data.session;
+    if (!session) throw Error("无法建立匿名身份，请稍后再试");
+  }
+  const response = await fetch(url + "/functions/v1/trees", {
+    method: "POST",
+    cache: "no-store",
+    referrerPolicy: "no-referrer",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: key,
+      ...(session ? { Authorization: "Bearer " + session.access_token } : {}),
+    },
+    body: JSON.stringify({ op, token, payload, proof }),
+  }).catch(() => {
+    throw Error("连接失败，请检查网络");
+  });
+  if (!response.ok)
+    throw Error(
+      {
+        400: "请检查输入内容和挂饰位置",
+        401: "当前会话已失效，请重新打开页面",
+        403: "人机验证失败，请重试",
+        404: "链接已失效或没有操作权限",
+        409: "当前浏览器已有一棵树，请打开「我的圣诞树」",
+        422: "心愿已达 200 条上限",
+        429: "操作过于频繁，请稍后重试",
+        503: "个人树名额已满",
+      }[response.status] || "个人树服务暂不可用",
+    );
+  return response.json();
+}
+
+export function watchIdentity(refresh) {
+  let disposed = false,
+    subscription;
+  client.then((db) => {
+    if (db && !disposed)
+      subscription = db.auth.onAuthStateChange((event) => {
+        if (event === "SIGNED_OUT" || event === "SIGNED_IN")
+          setTimeout(refresh, 0);
+      }).data.subscription;
+  });
+  return () => {
+    disposed = true;
+    subscription?.unsubscribe();
+  };
+}
+export { wrapAngle };

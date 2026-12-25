@@ -1,4 +1,5 @@
 import { useWishes, configured } from "./backend";
+import { PersonalTree, Entry, TreeMenu } from "./Personal";
 import Horizon from "./Horizon";
 import ReplyThread from "./ReplyThread";
 import React, { useState, useRef, useEffect } from "react";
@@ -25,7 +26,8 @@ import "@fontsource/great-vibes/latin-400.css";
 const isMobile =
   typeof navigator !== "undefined" &&
   (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
-    (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches));
+    (typeof matchMedia === "function" &&
+      matchMedia("(pointer: coarse)").matches));
 const key = "tree-wishes-v1";
 const defaults = Array.from({ length: 32 }, (_, i) => ({
   id: "ball" + i,
@@ -39,7 +41,7 @@ const defaults = Array.from({ length: 32 }, (_, i) => ({
     "愿你所愿，皆能实现",
   ][i % 4],
 }));
-function App() {
+function Scene({ tree, source }) {
   const state = useRef({
     finished: matchMedia("(prefers-reduced-motion: reduce)").matches,
     angle: 0,
@@ -47,16 +49,22 @@ function App() {
     target: 1,
     touches: new Map(),
   }).current;
-  const [local, setItems] = useState(
-    () => JSON.parse(localStorage.getItem(key)) ?? defaults,
+  const [local, setItems] = useState(() =>
+    tree ? [] : (JSON.parse(localStorage.getItem(key)) ?? defaults),
   );
-  const { rows, uid, status, write } = useWishes();
+  const { rows, uid, status, write } = source;
   const items = configured ? rows : local;
   const [landed, setLanded] = useState("");
   const [pending, setPending] = useState(false),
     [error, setError] = useState("");
   const locked = (o) =>
-    Boolean(o?.isPreset || o?.id?.startsWith("ball") || (o?.owner_id && o.owner_id !== uid));
+    tree
+      ? !tree.isOwner
+      : Boolean(
+          o?.isPreset ||
+          o?.id?.startsWith("ball") ||
+          (o?.owner_id && o.owner_id !== uid),
+        );
   const [snow, setSnow] = useState(
       !matchMedia("(prefers-reduced-motion: reduce)").matches,
     ),
@@ -83,7 +91,11 @@ function App() {
     let id = target.id;
     setPending(true);
     try {
-      if (target.owner_id || (configured && !items.some((o) => o.id === id))) {
+      if (
+        tree ||
+        target.owner_id ||
+        (configured && !items.some((o) => o.id === id))
+      ) {
         id = await write(target, !placed);
       } else {
         const updated = next.filter((o) => !o.owner_id);
@@ -126,7 +138,13 @@ function App() {
     state.restarting = false;
   }
   function add(c = 0, t = 0.36 + Math.random() * 0.5, a = 0) {
-    if (!state.settled || state.restarting || pending) return;
+    if (
+      (tree && !tree.isOwner) ||
+      !state.settled ||
+      state.restarting ||
+      pending
+    )
+      return;
     state.busy = true;
     setEdit({ c, t, a: a - state.angle, msg: "", id: "wish" + Date.now() });
   }
@@ -236,8 +254,10 @@ function App() {
       <Jewels />
       <header>
         <strong>
-          <TreePine /> 星愿圣诞树
+          <TreePine />{" "}
+          <a href="#/">{tree?.isOwner ? "我的圣诞树" : "星愿圣诞树"}</a>
         </strong>
+        {configured && <TreeMenu tree={tree} />}
         <button title="重播开场" onClick={replay}>
           <RotateCcw />
         </button>
@@ -309,17 +329,27 @@ function App() {
         </div>
       )}
       <footer>
-        <section>
-          {palette()}
-          <span />
-          <button className="gold" onClick={() => add()}>
-            <Plus />
-            写下心愿
-          </button>
-        </section>
-        <p>
-          <Mouse /> 拖动旋转 · 缩放查看 · 拖入新挂饰 · 点击读祝福
-        </p>
+        {tree && (
+          <div className="dedication">
+            <b>{tree.title}</b>
+            {tree.greeting && <div>{tree.greeting}</div>}
+          </div>
+        )}
+        {(!tree || tree.isOwner) && (
+          <>
+            <section>
+              {palette()}
+              <span />
+              <button className="gold" onClick={() => add()}>
+                <Plus />
+                写下心愿
+              </button>
+            </section>
+            <p>
+              <Mouse /> 拖动旋转 · 缩放查看 · 拖入新挂饰 · 点击读祝福
+            </p>
+          </>
+        )}{" "}
       </footer>
       {error && !edit && <output role="alert">{error}</output>}
       <dialog
@@ -362,18 +392,24 @@ function App() {
               value={edit.msg}
               onChange={(e) => setEdit({ ...edit, msg: e.target.value })}
             />
-            <div className={locked(edit) ? "modal-meta is-locked" : "modal-meta"}>
+            <div
+              className={locked(edit) ? "modal-meta is-locked" : "modal-meta"}
+            >
               <p className={error ? "modal-status is-error" : "modal-status"}>
                 {error ||
                   (pending
                     ? "正在保存…"
-                    : locked(edit)
-                      ? edit.owner_id
-                        ? "来自另一位访客"
-                        : "圣诞树上的祝福"
-                      : configured && (!existing || edit.owner_id)
-                        ? "所有访客可见 · " + status
-                        : "心愿仅保存在当前浏览器")}
+                    : tree
+                      ? tree.isOwner
+                        ? "持链接可见 · 仅你可编辑"
+                        : "来自树主的祝福"
+                      : locked(edit)
+                        ? edit.owner_id
+                          ? "来自另一位访客"
+                          : "圣诞树上的祝福"
+                        : configured && (!existing || edit.owner_id)
+                          ? "所有访客可见 · " + status
+                          : "心愿仅保存在当前浏览器")}
               </p>
               {!locked(edit) && (
                 <span className="modal-count" aria-live="polite">
@@ -401,11 +437,40 @@ function App() {
             )}
           </form>
         )}
-        {existing && configured && /^(wish|preset)-/.test(edit.id) && (
-          <ReplyThread key={edit.id} ornamentId={edit.id.replace(/^(wish|preset)-/, "")} />
+        {!tree && existing && configured && /^(wish|preset)-/.test(edit.id) && (
+          <ReplyThread
+            key={edit.id}
+            ornamentId={edit.id.replace(/^(wish|preset)-/, "")}
+          />
         )}
       </dialog>
     </>
   );
+}
+function PublicTree() {
+  const source = useWishes();
+  return <Scene source={source} />;
+}
+
+function App() {
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    if (!hash.startsWith("#/tree/")) return;
+    const robots = document.createElement("meta");
+    robots.name = "robots";
+    robots.content = "noindex,nofollow";
+    document.head.append(robots);
+    return () => robots.remove();
+  }, [hash]);
+  useEffect(() => {
+    const change = () => setHash(location.hash);
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  if (hash.startsWith("#/tree/"))
+    return <PersonalTree key={hash} token={hash.slice(7)} Scene={Scene} />;
+  if (hash === "#/mine" || hash === "#/create")
+    return <Entry key={hash} create={hash === "#/create"} />;
+  return <PublicTree />;
 }
 createRoot(document.getElementById("root")).render(<App />);

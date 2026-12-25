@@ -1,0 +1,3 @@
+[functions.trees]
+# Public reads are allowed. The handler verifies session tokens with Auth.
+verify_jwt = false

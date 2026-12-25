@@ -946,3 +946,94 @@ dialog textarea[readonly] {
 .reply-actions .gold { min-width: 98px; height: 36px; padding: 0 12px; font-size: 13px; }
 .reply-retry { display: inline; color: #f8ce91; padding: 3px 6px; }
 .reply-form .modal-status { margin-top: 8px; }
+
+header strong a,
+.personal a {
+  color: var(--text-heading);
+  text-decoration: none;
+  pointer-events: auto;
+}
+header button.tree-link,
+.personal button:not(.modal-close) {
+  width: auto;
+  padding: 0 14px;
+  border-radius: 24px;
+  white-space: nowrap;
+}
+header button.tree-link {
+  background: var(--glass-bg-dialog);
+  border: 1px solid var(--glass-border-strong);
+}
+.personal {
+  pointer-events: auto;
+  font: 14px/1.6 var(--font-serif);
+  letter-spacing: normal;
+}
+.personal label,
+.personal input,
+.personal a {
+  display: block;
+  margin: 10px 0;
+}
+.personal label {
+  text-align: left;
+}
+.personal input {
+  color: inherit;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--glass-border-strong);
+  background: #ffffff09;
+  border-radius: 12px;
+}
+.personal p {
+  margin: 12px auto;
+}
+.personal button.gold {
+  display: flex;
+  margin: 14px auto;
+}
+.personal button:hover {
+  text-decoration: underline;
+}
+.dedication {
+  width: min(85vw, 440px);
+  max-height: 22dvh;
+  overflow: auto;
+  margin: 0 auto 10px;
+  text-align: center;
+  background: #090a21ba;
+  padding: 10px 16px;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.dedication b {
+  color: var(--text-heading);
+  font-size: 18px;
+}
+.tree-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 540px) {
+  header:has(.tree-link) strong {
+    font-size: 0;
+    gap: 0;
+  }
+  header:has(.tree-link) {
+    gap: 3px;
+  }
+  header button.tree-link {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .personal {
+    padding: 26px 14px;
+  }
+}

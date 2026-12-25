@@ -1,0 +1,15 @@
+-- Copy into a new migration, replace the sample column and test on a backup.
+-- Use the same lock as creation. Lock registry rows before changing wish tables.
+begin;
+select pg_advisory_xact_lock(202612250005);
+do $$
+declare tbl text;
+begin
+  for tbl in select 'wish_template' union all
+    select 'wishes_' || replace(id::text,'-','') from
+      (select id from private_trees.trees order by id for update) locked
+  loop
+    execute format('alter table private_trees.%I add column example_field text',tbl);
+  end loop;
+end $$;
+commit;
