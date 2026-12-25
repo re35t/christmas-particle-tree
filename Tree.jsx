@@ -63,11 +63,13 @@ export function attachment(camera, x, y) {
 function cloud(kind) {
   const positions = [],
     colors = [],
-    sizes = [];
-  function dot(x, y, z, color, size, power = 1) {
+    sizes = [],
+    flows = [];
+  function dot(x, y, z, color, size, power = 1, flowHeight = -1, flowDrift = 0) {
     positions.push(x, y, z);
     colors.push(...new T.Color(color).multiplyScalar(power).toArray());
     sizes.push(size);
+    flows.push(flowHeight, flowDrift);
   }
   function polar(r, a, y, ...rest) {
     dot(r * Math.sin(a), y, r * Math.cos(a), ...rest);
@@ -123,6 +125,8 @@ function cloud(kind) {
         "#ffbe80",
         1 + rand() * 2.6,
         0.45 + rand(),
+        t,
+        drift,
       );
     }
     for (let i = 0; i < 340; i++) {
@@ -165,6 +169,7 @@ function cloud(kind) {
     ["position", positions, 3],
     ["tint", colors, 3],
     ["diameter", sizes, 1],
+    ["flow", flows, 2],
   ])
     g.setAttribute(name, new T.Float32BufferAttribute(data, n));
   return new T.Points(
@@ -180,18 +185,42 @@ function cloud(kind) {
         aspect: { value: 1 },
         reveal: { value: 0 },
         time: { value: 0 },
+        flowTime: { value: 0 },
         scale: { value: 1 },
       },
       vertexShader: `
-   attribute vec3 tint; attribute float diameter;
-   varying vec3 v; varying float crystal,phase;uniform float time,scale,reveal,aspect;
+   attribute vec3 tint; attribute float diameter; attribute vec2 flow;
+   varying vec3 v; varying float crystal,phase;uniform float time,scale,reveal,aspect,flowTime;
    void main(){
     crystal=step(11.,diameter);phase=time*.5+position.z*33.;vec3 p=position;
     ${kind === "snow" ? "p.y=mod(p.y+1.-time*.008*diameter,2.)-1.;p.x+=.03*sin(time*.4+p.z*20.);" : ""}
-    float light=1.;
+    float light=1.,flowFade=1.;
     ${
       kind === "tree"
         ? `
+    // A steady ascending current along the golden spiral, with local
+    // nonrigid curls in the blue/violet branches. These move even with
+    // automatic tree rotation disabled.
+    if(flowTime>0.){
+      float strength=smoothstep(0.,1.6,flowTime);
+      if(flow.x>=0.){
+        float h=fract(flow.x-flowTime*.045);
+        float a=h*3.7*6.2831853+.6;
+        float r=(.39*h+.009)*1.12+flow.y*.19;
+        p=vec3(r*sin(a),.5-h+.03*sin(a)+flow.y*.48,r*cos(a));
+        flowFade=smoothstep(0.,.035,h)*(1.-smoothstep(.955,1.,h));
+        flowFade*=.78+.22*sin(a*2.4-flowTime*2.1);
+      }else{
+        float h=clamp(.5-position.y,0.,1.);
+        float wave=sin(h*15.-flowTime*1.7+position.x*8.+position.z*7.);
+        float curl=.17*strength*wave;
+        float pulse=sin(h*22.-flowTime*2.3+position.z*13.);
+        p.xz=mat2(cos(curl),sin(curl),-sin(curl),cos(curl))*p.xz;
+        p.xz*=1.+.072*strength*pulse;
+        p.y+=.023*strength*wave*(.45+.55*h);
+        flowFade=1.+.22*strength*wave;
+      }
+    }
     if(reveal<1.){
     float spark=sin(position.x*347.+position.z*145.);
     light=smoothstep(-.29,.16,reveal*1.45-.71-p.y+.12*spark);
@@ -204,7 +233,7 @@ function cloud(kind) {
         : ""
     }
     vec4 mv=modelViewMatrix*vec4(p,1.);
-    v=tint*(.78+.22*sin(time*2.+position.x*1234.));
+    v=tint*(.78+.22*sin(time*2.+position.x*1234.))*flowFade;
     ${kind === "tree" ? "v*=(1.-.31*smoothstep(.33,.5,p.y))*light*(.25+1.24*smoothstep(-.043,.06,mv.z+length(cameraPosition)))*(1.+.45*(1.-light));" : ""}
     ${kind === "ground" ? "v*=smoothstep(0.,.21,reveal);" : ""}
     gl_Position=projectionMatrix*mv;
@@ -238,6 +267,7 @@ function cloud(kind) {
 
 export default function Tree({ state, items, snow, rotate }) {
   const anchor = useMemo(() => new T.Vector3(), []);
+  const reducedMotion = useMemo(() => matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const [tree, ground, flakes] = useMemo(
     () => ["tree", "ground", "snow"].map(cloud),
     [],
@@ -369,6 +399,12 @@ export default function Tree({ state, items, snow, rotate }) {
       state.settled = t === duration;
     }
 
+    // Begin continuous GPU particle flow only after the cinematic entrance.
+    // Do not couple this clock to tree rotation or pointer gestures.
+    const flowClock = tree.material.uniforms.flowTime;
+    flowClock.value = state.settled && !state.restarting && !reducedMotion
+      ? flowClock.value + Math.min(dt, 0.1)
+      : 0;
     tree.rotation.y = angle;
     ground.rotation.y = -clock.elapsedTime * 0.045;
     flakes.material.uniforms.aspect.value = w / h;
