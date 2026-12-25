@@ -620,6 +620,9 @@ output {
  * -------------------------------------------------------------------------- */
 dialog {
   width: min(92vw, 404px);
+  max-height: min(88dvh, 700px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 30px 28px 26px;
   border-radius: var(--radius-dialog);
   border: 1px solid var(--glass-border-strong);
@@ -903,3 +906,43 @@ dialog textarea[readonly] {
     transition: none !important;
   }
 }
+
+
+/* Collapsed-first reply thread. Scroll only the reply list when it grows. */
+.reply-thread {
+  margin-top: 18px;
+  border-top: 1px solid var(--glass-border);
+  text-align: left;
+  color: var(--text-muted);
+}
+.reply-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-heading);
+  cursor: pointer;
+  list-style: none;
+}
+.reply-toggle::-webkit-details-marker { display: none; }
+.reply-toggle:focus-visible { outline: 2px solid #dfb87d; outline-offset: 4px; border-radius: 8px; }
+.reply-toggle-hint { font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 5px; }
+.reply-toggle-hint i { display: inline-block; width: 7px; height: 7px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); margin-top: -3px; }
+.reply-collapse, .reply-thread[open] .reply-expand { display: none; }
+.reply-thread[open] .reply-collapse { display: inline; }
+.reply-thread[open] .reply-toggle-hint i { transform: rotate(225deg); margin-top: 3px; }
+.reply-content { padding: 0 1px 3px; }
+.reply-muted { margin: 5px 0 12px; font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+.reply-list { list-style: none; margin: 0 0 12px; padding: 0 3px 0 0; max-height: min(180px, 25dvh); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.reply-list li { padding: 10px 11px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(7,9,22,.28); }
+.reply-list li + li { margin-top: 7px; }
+.reply-list p { margin: 6px 0 0; color: var(--text-primary); line-height: 1.55; font-size: 14px; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+.reply-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-dim); font-size: 10px; }
+.reply-form textarea { height: 76px; padding: 10px 12px; font-size: 16px; }
+.reply-actions { display: flex; justify-content: space-between; align-items: center; gap: 7px; margin: 9px 0 0; }
+.reply-actions .reply-muted { margin: 0; font-size: 10px; }
+.reply-actions .gold { min-width: 98px; height: 36px; padding: 0 12px; font-size: 13px; }
+.reply-retry { display: inline; color: #f8ce91; padding: 3px 6px; }
+.reply-form .modal-status { margin-top: 8px; }
