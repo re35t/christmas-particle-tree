@@ -22,6 +22,10 @@ import "./style.css";
 
 import { Jewels, Ball, names } from "./Ornaments";
 import "@fontsource/great-vibes/latin-400.css";
+const isMobile =
+  typeof navigator !== "undefined" &&
+  (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+    (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches));
 const key = "tree-wishes-v1";
 const defaults = Array.from({ length: 32 }, (_, i) => ({
   id: "ball" + i,
@@ -47,12 +51,12 @@ function App() {
     () => JSON.parse(localStorage.getItem(key)) ?? defaults,
   );
   const { rows, uid, status, write } = useWishes();
-  const items = [...local, ...rows];
+  const items = configured ? rows : local;
   const [landed, setLanded] = useState("");
   const [pending, setPending] = useState(false),
     [error, setError] = useState("");
   const locked = (o) =>
-    o?.id.startsWith("ball") || (o?.owner_id && o.owner_id !== uid);
+    Boolean(o?.isPreset || o?.id?.startsWith("ball") || (o?.owner_id && o.owner_id !== uid));
   const [snow, setSnow] = useState(
       !matchMedia("(prefers-reduced-motion: reduce)").matches,
     ),
@@ -91,8 +95,8 @@ function App() {
         setLanded(id);
       }
       close();
-    } catch {
-      setError("保存失败，请检查网络和权限后重试");
+    } catch (err) {
+      setError(err?.message || "保存失败，请检查网络和权限后重试");
     } finally {
       setPending(false);
     }
@@ -102,10 +106,12 @@ function App() {
     state.restarting = true;
     const root = document.getElementById("root");
     const curtain = root.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 270,
+      duration: 380,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
       fill: "forwards",
     });
     await curtain.finished;
+    state.settled = false;
     state.finished = false;
     state.start = null;
     state.angle = 0;
@@ -212,10 +218,17 @@ function App() {
         <Horizon />
         <div id="shade" />
         <Canvas
-          shadows
-          gl={{ antialias: true, powerPreference: "high-performance" }}
-          camera={{ position: [0, 2.69, 0.7], fov: 34, near: 0.02, far: 35 }}
-          dpr={[1, 1.25]}
+          shadows={!isMobile}
+          gl={{ antialias: !isMobile, powerPreference: "high-performance" }}
+          camera={{ position: [-7.8, 6.8, 2.3], fov: 30, near: 0.02, far: 42 }}
+          dpr={isMobile ? [1, 1.15] : [1, 1.25]}
+          onCreated={({ gl }) => {
+            const canvas = gl.domElement;
+            const handleLost = (e) => {
+              e.preventDefault();
+            };
+            canvas.addEventListener("webglcontextlost", handleLost, false);
+          }}
         >
           <Tree {...{ items, state, snow, rotate }} />
         </Canvas>
@@ -289,7 +302,7 @@ function App() {
           }}
         >
           <Ball c={o.c} />
-          {o.id.startsWith("wish") && <Mail />}
+          {!o.isPreset && o.id.startsWith("wish") && <Mail />}
         </button>
       ))}
       {ghost && (

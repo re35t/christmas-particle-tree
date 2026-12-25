@@ -5,6 +5,32 @@ import * as T from "three";
 
 const rand = Math.random,
   tau = 2 * Math.PI;
+const OPEN_DURATION = 10.2;
+const END_FOV = 34;
+
+// Ken Perlin quintic smootherstep (C2-continuous, zero acceleration kinks).
+function smootherstep(x, a, b) {
+  const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return u * u * u * (u * (u * 6 - 15) + 10);
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function applyRevealWipe(el, progress, shiftPx) {
+  if (!el) return;
+  el.style.maskImage =
+    progress >= 1
+      ? "none"
+      : "linear-gradient(100deg,black " +
+        (progress * 135 - 35) +
+        "%,transparent " +
+        progress * 135 +
+        "%)";
+  el.style.transform = "translateY(" + (1 - progress) * shiftPx + "px)";
+}
+
 export const radius = (t) => 0.39 * t + 0.009;
 export function layout(w, h) {
   const mobile = w < 760;
@@ -216,6 +242,7 @@ export default function Tree({ state, items, snow, rotate }) {
     () => ["tree", "ground", "snow"].map(cloud),
     [],
   );
+  const clouds = useMemo(() => [tree, ground, flakes], [tree, ground, flakes]);
   const domRef = useRef(null);
   const orbRef = useRef(new Map());
   useEffect(() => {
@@ -228,6 +255,7 @@ export default function Tree({ state, items, snow, rotate }) {
   }, [items]);
   useFrame(({ size, gl, clock, camera, scene }, dt) => {
     const dom = (domRef.current ??= {
+      header: document.querySelector("header"),
       horizon: document.querySelector(".horizon"),
       veil: document.querySelector(".veil"),
       shade: document.getElementById("shade"),
@@ -241,67 +269,102 @@ export default function Tree({ state, items, snow, rotate }) {
     state.zoom = T.MathUtils.damp(state.zoom, state.target, 12, dt);
     const now = performance.now();
     state.start ??= now;
-    const duration = 7.6;
+    const duration = OPEN_DURATION;
     const t = state.finished
       ? duration
       : Math.min(duration, (now - state.start) / 1000);
-    const smooth = (from, to) => T.MathUtils.smoothstep(t, from, to);
     const { width: w, height: h } = size,
       target = layout(w, h);
-    const retreat = smooth(0, 3.18),
-      travel = smooth(3.02, 7.35);
-    const x = T.MathUtils.lerp(w * 0.5, target.x, travel);
-    const y = T.MathUtils.lerp(h * 0.49, target.y, travel);
-    // A descending arc: continue losing altitude through the widest shot.
-    const focal = h / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
-    const endDistance = focal / target.s;
-    const distance =
-      T.MathUtils.lerp(
-        2.78 + retreat * Math.max(2.45, endDistance - 1.32),
-        endDistance,
-        travel,
-      ) / state.zoom;
+
+    // Anchor endDistance to the settled 34° lens so FOV breathing never shifts final framing.
+    const endFocal = h / (2 * Math.tan(T.MathUtils.degToRad(END_FOV / 2)));
+    const endDistance = endFocal / target.s;
+    const startDist = Math.max(10.6, endDistance + 6.0, endDistance * 2.2);
+    const startAlt = Math.min(
+      Math.max(6.8, endDistance * 1.45),
+      startDist * 0.645,
+    );
+
+    // Act I (0.0s – 1.85s): High-altitude establishing pause & gentle drift.
+    const pauseDrift = smootherstep(t, 0.0, 2.2);
+    const driftDist = startDist - 0.4 * pauseDrift;
+    const driftAlt = startAlt - 0.22 * pauseDrift;
+    const driftYaw = lerp(-1.28, -1.18, pauseDrift);
+
+    // Act II (1.85s – 6.4s) & Act III (6.4s – 9.6s): Sweeping crane dive & hero settle.
+    const dive = smootherstep(t, 1.55, 9.55);
+    const arcLift = dive > 0 && dive < 1 ? Math.sin(dive * Math.PI) : 0;
+    const distance = lerp(driftDist, endDistance, dive) / state.zoom;
     const altitude =
-      T.MathUtils.lerp(
-        2.69 - 1.05 * smooth(0, 4.4),
-        endDistance * 0.085,
-        travel,
-      ) / state.zoom;
-    const reach = Math.sqrt(distance ** 2 - altitude ** 2);
-    const yaw = -0.91 * (1 - smooth(-0.5, 6.65));
+      (lerp(driftAlt, endDistance * 0.085, dive) + 0.85 * arcLift) / state.zoom;
+    const reach = Math.sqrt(Math.max(0, distance * distance - altitude * altitude));
+    const yaw = lerp(driftYaw, 0, dive);
+
+    // Cinema lens breathing: telephoto 30° -> ~35.15° mid-dive -> settled 34°.
+    const fovT = smootherstep(t, 1.7, 9.3);
+    const fovArc = fovT > 0 && fovT < 1 ? Math.sin(fovT * Math.PI) : 0;
+    const nextFov = lerp(30, END_FOV, fovT) + 2.85 * fovArc;
+    if (Math.abs(camera.fov - nextFov) > 1e-4) {
+      camera.fov = nextFov;
+      camera.updateProjectionMatrix();
+    }
+
+    const lookAtY = lerp(-0.32, 0, smootherstep(t, 2.1, 8.8)) - 0.04 * arcLift;
     camera.position.set(reach * Math.sin(yaw), altitude, reach * Math.cos(yaw));
-    camera.lookAt(0, 0, 0);
-    scene.fog.density = (0.106 + 0.25 * travel) * state.zoom;
+    camera.lookAt(0, lookAtY, 0);
+
+    // Light aerial fog in Act I deepens smoothly into the intimate hero backdrop.
+    scene.fog.density = (0.052 + 0.304 * smootherstep(t, 3.8, 9.2)) * state.zoom;
+
+    const viewT = smootherstep(t, 4.8, 9.5);
+    const x = lerp(w * 0.5, target.x, viewT);
+    const y = lerp(h * 0.5, target.y, viewT);
     camera.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h);
     camera.updateMatrixWorld();
     state.camera = camera;
-    const k = focal / distance;
-    tree.material.uniforms.reveal.value = 0.43 + 0.57 * smooth(0.25, 4.88);
-    ground.material.uniforms.reveal.value = tree.material.uniforms.reveal.value;
+
+    const currentFocal =
+      h / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
+    const k = currentFocal / distance;
+
+    // Tree awakens from a warm ember heart; ground magic ring precedes the crane dive.
+    tree.material.uniforms.reveal.value =
+      0.1 +
+      0.06 * smootherstep(t, 0.0, 1.85) +
+      0.84 * smootherstep(t, 1.85, 7.2);
+    ground.material.uniforms.reveal.value =
+      0.15 + 0.85 * smootherstep(t, 0.5, 4.0);
+
     if (rotate && !state.busy && !(state.pause > now))
       state.angle += Math.min(dt, 0.1) * 0.09;
     const angle = state.angle;
     if (!state.settled || t < duration) {
-      dom.horizon.style.transform = "scale(" + (1 + travel * 0.09) + ")";
-      dom.veil.style.opacity = smooth(3.1, 6.2);
-      dom.shade.style.opacity = smooth(3.35, 6.4);
-      dom.em.style.opacity = smooth(4.3, 5.3);
-      dom.small.style.opacity = smooth(6.35, 7.45);
-      dom.footer.style.opacity = smooth(6.19, 7.15);
-      dom.footer.inert = t < 6.38;
-      for (const [el, progress] of [
-        [dom.span, smooth(4.27, 6.21)],
-        [dom.b, smooth(5.26, 7.02)],
-      ]) {
-        el.style.maskImage =
-          progress === 1
-            ? "none"
-            : "linear-gradient(100deg,black " +
-              (progress * 135 - 35) +
-              "%,transparent " +
-              progress * 135 +
-              "%)";
-        el.style.transform = "translateY(" + (1 - progress) * 13 + "px)";
+      if (dom.header)
+        dom.header.style.opacity = 0.25 + 0.75 * smootherstep(t, 0.5, 1.8);
+      if (dom.horizon) {
+        const hp = smootherstep(t, 1.8, 9.5);
+        dom.horizon.style.transform =
+          "translateY(" + (1 - hp) * 1.8 + "%) scale(" + (1 + hp * 0.085) + ")";
+      }
+      if (dom.veil) dom.veil.style.opacity = smootherstep(t, 5.4, 8.8);
+      if (dom.shade) dom.shade.style.opacity = smootherstep(t, 5.6, 8.9);
+      if (dom.em) {
+        const emP = smootherstep(t, 6.9, 8.1);
+        dom.em.style.opacity = emP;
+        dom.em.style.transform = "translateY(" + (1 - emP) * 8 + "px)";
+      }
+      applyRevealWipe(dom.span, smootherstep(t, 7.2, 8.9), 14);
+      applyRevealWipe(dom.b, smootherstep(t, 7.9, 9.5), 14);
+      if (dom.small) {
+        const smallP = smootherstep(t, 8.8, 10.0);
+        dom.small.style.opacity = smallP;
+        dom.small.style.transform = "translateY(" + (1 - smallP) * 6 + "px)";
+      }
+      if (dom.footer) {
+        const footerP = smootherstep(t, 8.6, 9.9);
+        dom.footer.style.opacity = footerP;
+        dom.footer.style.transform = "translateY(" + (1 - footerP) * 14 + "px)";
+        dom.footer.inert = t < 8.9;
       }
       state.settled = t === duration;
     }
@@ -309,27 +372,32 @@ export default function Tree({ state, items, snow, rotate }) {
     tree.rotation.y = angle;
     ground.rotation.y = -clock.elapsedTime * 0.045;
     flakes.material.uniforms.aspect.value = w / h;
-    for (const p of [tree, ground, flakes]) {
+    const dpr = gl.getPixelRatio();
+    for (let i = 0; i < clouds.length; i++) {
+      const p = clouds[i];
       p.material.uniforms.scale.value =
-        gl.getPixelRatio() *
-        (p === flakes ? (w < 700 ? 0.66 : 0.89) : Math.max(0.43, k / 459));
+        dpr * (p === flakes ? (w < 700 ? 0.66 : 0.89) : Math.max(0.43, k / 459));
       if (p !== flakes || snow) p.material.uniforms.time.value += dt;
     }
-    dom.shade.style.transform =
-      "translate(" + x + "px," + y + "px) scale(" + k / 500 + ")";
+    if (dom.shade)
+      dom.shade.style.transform =
+        "translate(" + x + "px," + y + "px) scale(" + k / 500 + ")";
     const star = dom.star;
-    anchor.set(0, 0.53, 0).project(camera);
-    star.style.opacity = smooth(4.04, 4.8);
-    star.style.transform =
-      "translate(" +
-      x +
-      "px," +
-      ((1 - anchor.y) * h) / 2 +
-      "px) scale(" +
-      (k / 490) * (1 + Math.exp(-(((t - 4.89) * 4) ** 2)) * 0.85) +
-      ")";
+    if (star) {
+      anchor.set(0, 0.53, 0).project(camera);
+      star.style.opacity = smootherstep(t, 6.5, 7.6);
+      star.style.transform =
+        "translate(" +
+        x +
+        "px," +
+        ((1 - anchor.y) * h) / 2 +
+        "px) scale(" +
+        (k / 490) * (1 + Math.exp(-(((t - 7.35) * 3.2) ** 2)) * 0.58) +
+        ")";
+    }
     const orbs = orbRef.current;
-    for (const o of items) {
+    for (let i = 0; i < items.length; i++) {
+      const o = items[i];
       let el = orbs.get(o.id);
       if (!el) {
         el = document.getElementById(o.id);
@@ -339,6 +407,11 @@ export default function Tree({ state, items, snow, rotate }) {
       const a = o.a + angle,
         z = Math.cos(a - yaw),
         r = radius(o.t) * 1.01;
+      const orbReveal = smootherstep(
+        t,
+        7.4 + o.t * 0.85,
+        8.35 + o.t * 1.15,
+      );
       anchor.set(r * Math.sin(a), 0.5 - o.t, r * Math.cos(a)).project(camera);
       el.style.transform =
         "translate(" +
@@ -346,11 +419,10 @@ export default function Tree({ state, items, snow, rotate }) {
         "px," +
         ((1 - anchor.y) * h) / 2 +
         "px) scale(" +
-        Math.max(0.69, k / 625) * (0.92 + 0.14 * z) +
+        Math.max(0.69, k / 625) * (0.92 + 0.14 * z) * (0.76 + 0.24 * orbReveal) +
         ")";
-      el.style.opacity =
-        smooth(5.4 - o.t, 6.5 - o.t) * Math.max(0, Math.min(1, (z + 0.24) * 3));
-      el.style.pointerEvents = t < 7.25 || z < -0.24 ? "none" : "auto";
+      el.style.opacity = orbReveal * Math.max(0, Math.min(1, (z + 0.24) * 3));
+      el.style.pointerEvents = t < 9.3 || z < -0.24 ? "none" : "auto";
     }
   });
   return (

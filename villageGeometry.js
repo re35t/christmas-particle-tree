@@ -33,8 +33,9 @@ function isInSightline(x, z) {
   return z > 0.36 && Math.abs(x) < z * 0.9 + 0.43;
 }
 
-function buildTerrainGeometry() {
-  const geo = new T.PlaneGeometry(12, 12, 56, 56);
+function buildTerrainGeometry(mobile = false) {
+  const segs = mobile ? 40 : 56;
+  const geo = new T.PlaneGeometry(12, 12, segs, segs);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -257,7 +258,7 @@ function safeMerge(list, name) {
   return merged;
 }
 
-export function buildVillageGeometry(seed = 2424) {
+export function buildVillageGeometry(seed = 2424, { mobile = false } = {}) {
   const rng = createRng(seed);
   const buckets = {
     walls: [],
@@ -826,9 +827,9 @@ export function buildVillageGeometry(seed = 2424) {
     const trunk = new T.CylinderGeometry(trunkR * 0.35, trunkR, h * 0.44, 6);
     pushGeo("darkWoodRoof", trunk, 0, h * 0.2, 0, "#2c1e1e", { aoMin: 0.68, aoMax: 0.98 });
 
-    const isOuter = distR > 2.3;
-    const tiers = isOuter ? 4 : h > 0.32 ? 6 : 5;
-    const radialSegs = isOuter ? 8 : 10;
+    const isOuter = mobile ? distR > 1.5 : distR > 2.3;
+    const tiers = mobile ? (isOuter ? 3 : 4) : isOuter ? 4 : h > 0.32 ? 6 : 5;
+    const radialSegs = mobile ? (isOuter ? 6 : 7) : isOuter ? 8 : 10;
     const treeSeed = x * 13.7 + z * 29.3 + h * 41.1;
     const foliageHex = pick(PINE_PALETTE);
     const snowHex = pick(PINE_SNOW_PALETTE);
@@ -875,7 +876,7 @@ export function buildVillageGeometry(seed = 2424) {
     const roofHex = pick(ROOF_PALETTE);
     const stoneHex = pick(STONE_PALETTE);
     const snowTopHex = pick(SNOW_TOP_PALETTE);
-    const isNear = distR <= 2.15;
+    const isNear = distR <= (mobile ? 1.55 : 2.15);
 
     if (archetype === 0) {
       // --- Archetype 0: Swiss Alpine Chalet ---
@@ -1605,7 +1606,7 @@ export function buildVillageGeometry(seed = 2424) {
   unitWindow.dispose();
 
   const geometries = {
-    terrain: buildTerrainGeometry(),
+    terrain: buildTerrainGeometry(mobile),
     walls: safeMerge(buckets.walls, "walls"),
     stone: safeMerge(buckets.stone, "stone"),
     darkWoodRoof: safeMerge(buckets.darkWoodRoof, "darkWoodRoof"),

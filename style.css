@@ -65,6 +65,19 @@ body {
   overflow: hidden;
 }
 
+#root {
+  animation: scene-fade-in 0.75s var(--ease-out) both;
+}
+
+@keyframes scene-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 main {
   position: fixed;
   inset: 0;
@@ -192,6 +205,7 @@ header {
   align-items: center;
   gap: 10px;
   pointer-events: none;
+  will-change: opacity;
 }
 
 header strong {
@@ -258,6 +272,7 @@ aside em {
   letter-spacing: 0.28em;
   color: rgba(242, 198, 152, 0.9);
   text-shadow: 0 1px 12px rgba(4, 7, 22, 0.72);
+  will-change: opacity, transform;
 }
 
 aside span,
@@ -266,6 +281,7 @@ aside b {
   mask-image: linear-gradient(transparent, transparent);
   padding: 0.22em 0.32em;
   margin: -0.22em -0.32em;
+  will-change: transform;
 }
 
 aside b {
@@ -291,6 +307,7 @@ aside small {
   letter-spacing: 0.2em;
   color: rgba(252, 232, 206, 0.88);
   text-shadow: 0 2px 12px rgba(4, 7, 22, 0.78);
+  will-change: opacity, transform;
 }
 
 /* Initial hidden states driven by Tree.jsx 7.6s arrival timeline */
@@ -333,6 +350,21 @@ aside small {
     #ff966226 45%,
     transparent
   );
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: star-breathe 5.5s ease-in-out infinite;
+}
+
+@keyframes star-breathe {
+  0%,
+  100% {
+    transform: scale(0.9);
+    opacity: 0.84;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
 }
 
 .orb {
@@ -457,6 +489,7 @@ footer {
   translate: -50%;
   white-space: nowrap;
   z-index: 3;
+  will-change: opacity, transform;
 }
 
 footer section {
@@ -587,8 +620,6 @@ output {
   color: var(--text-error);
   font-size: 13px;
   box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
 }
 
 /* --------------------------------------------------------------------------
@@ -867,6 +898,11 @@ dialog textarea[readonly] {
  * Reduced Motion
  * -------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
+  #root,
+  #star::before {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {

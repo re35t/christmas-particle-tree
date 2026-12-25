@@ -34,6 +34,30 @@ function configureTexture(canvas, { srgb = false, repeat = false, anisotropy = 4
   return tex;
 }
 
+function releaseCanvas(canvas) {
+  if (!canvas) return;
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+const NOOP_GRAD = { addColorStop() {} };
+function makeNoopCtx() {
+  return new Proxy(
+    {},
+    {
+      get(_, prop) {
+        if (prop === "createRadialGradient" || prop === "createLinearGradient") {
+          return () => NOOP_GRAD;
+        }
+        return () => {};
+      },
+      set() {
+        return true;
+      },
+    },
+  );
+}
+
 /**
  * Converts a grayscale height canvas into an OpenGL tangent-space normal map canvas
  * using a 3x3 Sobel kernel. Seamless wrapping is used for tiling textures; clamping for terrain.
@@ -48,36 +72,32 @@ export function heightCanvasToNormalCanvas(heightCanvas, strength = 2.0, wrap = 
   const outImg = outCtx.createImageData(w, h);
   const dst = outImg.data;
   const inv255 = 1 / 255;
-
-  const sample = (x, y) => {
-    let sx = x;
-    let sy = y;
-    if (wrap) {
-      sx = (x + w) % w;
-      sy = (y + h) % h;
-    } else {
-      if (sx < 0) sx = 0;
-      else if (sx >= w) sx = w - 1;
-      if (sy < 0) sy = 0;
-      else if (sy >= h) sy = h - 1;
-    }
-    return src[(sy * w + sx) * 4] * inv255;
-  };
+  const w1 = w - 1;
+  const h1 = h - 1;
 
   for (let y = 0; y < h; y++) {
+    const yPrev = wrap ? (y === 0 ? h1 : y - 1) : y === 0 ? 0 : y - 1;
+    const yNext = wrap ? (y === h1 ? 0 : y + 1) : y === h1 ? h1 : y + 1;
+    const rowPrev = yPrev * w;
+    const rowCurr = y * w;
+    const rowNext = yNext * w;
+
     for (let x = 0; x < w; x++) {
-      const tl = sample(x - 1, y - 1);
-      const t = sample(x, y - 1);
-      const tr = sample(x + 1, y - 1);
-      const l = sample(x - 1, y);
-      const r = sample(x + 1, y);
-      const bl = sample(x - 1, y + 1);
-      const b = sample(x, y + 1);
-      const br = sample(x + 1, y + 1);
+      const xPrev = wrap ? (x === 0 ? w1 : x - 1) : x === 0 ? 0 : x - 1;
+      const xNext = wrap ? (x === w1 ? 0 : x + 1) : x === w1 ? w1 : x + 1;
+
+      const tl = src[(rowPrev + xPrev) << 2] * inv255;
+      const t = src[(rowPrev + x) << 2] * inv255;
+      const tr = src[(rowPrev + xNext) << 2] * inv255;
+      const l = src[(rowCurr + xPrev) << 2] * inv255;
+      const r = src[(rowCurr + xNext) << 2] * inv255;
+      const bl = src[(rowNext + xPrev) << 2] * inv255;
+      const b = src[(rowNext + x) << 2] * inv255;
+      const br = src[(rowNext + xNext) << 2] * inv255;
 
       // Sobel gradient (OpenGL +Y up: canvas row decreases upward)
-      const dX = (tr + 2 * r + br) - (tl + 2 * l + bl);
-      const dY = (tl + 2 * t + tr) - (bl + 2 * b + br);
+      const dX = tr + 2 * r + br - (tl + 2 * l + bl);
+      const dY = tl + 2 * t + tr - (bl + 2 * b + br);
 
       let nx = -dX * strength;
       let ny = dY * strength;
@@ -87,7 +107,7 @@ export function heightCanvasToNormalCanvas(heightCanvas, strength = 2.0, wrap = 
       ny *= invLen;
       nz *= invLen;
 
-      const idx = (y * w + x) * 4;
+      const idx = (rowCurr + x) << 2;
       dst[idx] = Math.round((nx * 0.5 + 0.5) * 255);
       dst[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
       dst[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
@@ -124,16 +144,17 @@ export function createGroundTextures({
   aoPools = [],
   lightPools = [],
   seed = 2424,
+  mobile = false,
 }) {
-  const SIZE = 1024;
+  const SIZE = mobile ? 512 : 1024;
   const EMISSIVE_SIZE = 256;
   const HALF = SIZE / 2;
   const SCALE = SIZE / 12; // px / world unit (derived from SIZE so UV stays identical)
   const rng = createRng(seed ^ 0x9e3779b9);
 
   const { canvas: albedoC, ctx: aCtx } = makeCanvas(SIZE);
-  const { canvas: heightC, ctx: hCtx } = makeCanvas(SIZE);
-  const { canvas: roughC, ctx: rCtx } = makeCanvas(SIZE);
+  const { canvas: heightC, ctx: hCtx } = mobile ? { canvas: null, ctx: makeNoopCtx() } : makeCanvas(SIZE);
+  const { canvas: roughC, ctx: rCtx } = mobile ? { canvas: null, ctx: makeNoopCtx() } : makeCanvas(SIZE);
   const { canvas: emitC, ctx: eCtx } = makeCanvas(EMISSIVE_SIZE);
 
   aCtx.save();
@@ -470,13 +491,14 @@ export function createGroundTextures({
   rCtx.restore();
   eCtx.restore();
 
-  const normalC = heightCanvasToNormalCanvas(heightC, 2.4, false);
+  const normalC = mobile ? null : heightCanvasToNormalCanvas(heightC, 2.4, false);
+  releaseCanvas(heightC);
 
   return {
-    albedoMap: configureTexture(albedoC, { srgb: true, anisotropy: 4 }),
-    normalMap: configureTexture(normalC, { srgb: false, anisotropy: 4 }),
-    roughnessMap: configureTexture(roughC, { srgb: false, anisotropy: 4 }),
-    emissiveMap: configureTexture(emitC, { srgb: true, anisotropy: 2 }),
+    albedoMap: configureTexture(albedoC, { srgb: true, anisotropy: mobile ? 1 : 4 }),
+    normalMap: normalC ? configureTexture(normalC, { srgb: false, anisotropy: 4 }) : null,
+    roughnessMap: roughC ? configureTexture(roughC, { srgb: false, anisotropy: 4 }) : null,
+    emissiveMap: configureTexture(emitC, { srgb: true, anisotropy: mobile ? 1 : 2 }),
   };
 }
 
@@ -485,12 +507,12 @@ export function createGroundTextures({
  * Keeps stucco base LIGHT & NEUTRAL (#eae4dc) so vertex colors control readable twilight hues
  * while 3D protruding Fachwerk framing supplies crisp architectural shadows.
  */
-export function createWallTextures(seed = 3101) {
-  const S = 256;
+export function createWallTextures(seed = 3101, { mobile = false } = {}) {
+  const S = mobile ? 128 : 256;
   const rng = createRng(seed);
   const { canvas: aC, ctx: aCtx } = makeCanvas(S);
-  const { canvas: hC, ctx: hCtx } = makeCanvas(S);
-  const { canvas: rC, ctx: rCtx } = makeCanvas(S);
+  const { canvas: hC, ctx: hCtx } = mobile ? { canvas: null, ctx: makeNoopCtx() } : makeCanvas(S);
+  const { canvas: rC, ctx: rCtx } = mobile ? { canvas: null, ctx: makeNoopCtx() } : makeCanvas(S);
 
   // Light neutral stucco base (#eae4dc)
   aCtx.fillStyle = "#eae4dc";
@@ -579,12 +601,13 @@ export function createWallTextures(seed = 3101) {
   rCtx.fillStyle = "rgb(172,172,172)";
   rCtx.fillRect(0, bandY - 6, S, 6);
 
-  const normalC = heightCanvasToNormalCanvas(hC, 2.2, true);
+  const normalC = mobile ? null : heightCanvasToNormalCanvas(hC, 2.2, true);
+  releaseCanvas(hC);
 
   return {
-    albedoMap: configureTexture(aC, { srgb: true, repeat: true, anisotropy: 4 }),
-    normalMap: configureTexture(normalC, { srgb: false, repeat: true, anisotropy: 4 }),
-    roughnessMap: configureTexture(rC, { srgb: false, repeat: true, anisotropy: 4 }),
+    albedoMap: configureTexture(aC, { srgb: true, repeat: true, anisotropy: mobile ? 1 : 4 }),
+    normalMap: normalC ? configureTexture(normalC, { srgb: false, repeat: true, anisotropy: 4 }) : null,
+    roughnessMap: rC ? configureTexture(rC, { srgb: false, repeat: true, anisotropy: 4 }) : null,
   };
 }
 
@@ -592,7 +615,10 @@ export function createWallTextures(seed = 3101) {
  * 512x512 repeating sculpted snow blanket normal & roughness maps
  * with wind ripples and sparse crystalline micro-glint flecks (~0.24).
  */
-export function createSnowTextures(seed = 4202) {
+export function createSnowTextures(seed = 4202, { mobile = false } = {}) {
+  if (mobile) {
+    return { normalMap: null, roughnessMap: null };
+  }
   const S = 256;
   const rng = createRng(seed);
   const { canvas: hC, ctx: hCtx } = makeCanvas(S);
@@ -655,6 +681,7 @@ export function createSnowTextures(seed = 4202) {
   }
 
   const normalC = heightCanvasToNormalCanvas(hC, 1.9, true);
+  releaseCanvas(hC);
 
   return {
     normalMap: configureTexture(normalC, { srgb: false, repeat: true, anisotropy: 4 }),
@@ -665,12 +692,12 @@ export function createSnowTextures(seed = 4202) {
 /**
  * 512x512 repeating coursed ashlar stonework texture set with deep mortar grooves & chiseled normals.
  */
-export function createStoneTextures(seed = 5303) {
-  const S = 256;
+export function createStoneTextures(seed = 5303, { mobile = false } = {}) {
+  const S = mobile ? 128 : 256;
   const rng = createRng(seed);
   const { canvas: aC, ctx: aCtx } = makeCanvas(S);
-  const { canvas: hC, ctx: hCtx } = makeCanvas(S);
-  const { canvas: rC, ctx: rCtx } = makeCanvas(S);
+  const { canvas: hC, ctx: hCtx } = mobile ? { canvas: null, ctx: makeNoopCtx() } : makeCanvas(S);
+  const { canvas: rC, ctx: rCtx } = mobile ? { canvas: null, ctx: makeNoopCtx() } : makeCanvas(S);
 
   // Frosty mortar base
   aCtx.fillStyle = "#8a90a2";
@@ -723,24 +750,25 @@ export function createStoneTextures(seed = 5303) {
     }
   }
 
-  const normalC = heightCanvasToNormalCanvas(hC, 3.0, true);
+  const normalC = mobile ? null : heightCanvasToNormalCanvas(hC, 3.0, true);
+  releaseCanvas(hC);
 
   return {
-    albedoMap: configureTexture(aC, { srgb: true, repeat: true, anisotropy: 4 }),
-    normalMap: configureTexture(normalC, { srgb: false, repeat: true, anisotropy: 4 }),
-    roughnessMap: configureTexture(rC, { srgb: false, repeat: true, anisotropy: 4 }),
+    albedoMap: configureTexture(aC, { srgb: true, repeat: true, anisotropy: mobile ? 1 : 4 }),
+    normalMap: normalC ? configureTexture(normalC, { srgb: false, repeat: true, anisotropy: 4 }) : null,
+    roughnessMap: rC ? configureTexture(rC, { srgb: false, repeat: true, anisotropy: 4 }) : null,
   };
 }
 
 /**
  * 512x512 repeating layered wood shingles / roof slate texture set with stepped row normals.
  */
-export function createRoofTextures(seed = 6404) {
-  const S = 256;
+export function createRoofTextures(seed = 6404, { mobile = false } = {}) {
+  const S = mobile ? 128 : 256;
   const rng = createRng(seed);
   const { canvas: aC, ctx: aCtx } = makeCanvas(S);
-  const { canvas: hC, ctx: hCtx } = makeCanvas(S);
-  const { canvas: rC, ctx: rCtx } = makeCanvas(S);
+  const { canvas: hC, ctx: hCtx } = mobile ? { canvas: null, ctx: makeNoopCtx() } : makeCanvas(S);
+  const { canvas: rC, ctx: rCtx } = mobile ? { canvas: null, ctx: makeNoopCtx() } : makeCanvas(S);
 
   // Neutral-light shingle base so dark walnut/slate vertex colors remain richly readable
   aCtx.fillStyle = "#b8b4c4";
@@ -785,12 +813,13 @@ export function createRoofTextures(seed = 6404) {
     }
   }
 
-  const normalC = heightCanvasToNormalCanvas(hC, 3.2, true);
+  const normalC = mobile ? null : heightCanvasToNormalCanvas(hC, 3.2, true);
+  releaseCanvas(hC);
 
   return {
-    albedoMap: configureTexture(aC, { srgb: true, repeat: true, anisotropy: 4 }),
-    normalMap: configureTexture(normalC, { srgb: false, repeat: true, anisotropy: 4 }),
-    roughnessMap: configureTexture(rC, { srgb: false, repeat: true, anisotropy: 4 }),
+    albedoMap: configureTexture(aC, { srgb: true, repeat: true, anisotropy: mobile ? 1 : 4 }),
+    normalMap: normalC ? configureTexture(normalC, { srgb: false, repeat: true, anisotropy: 4 }) : null,
+    roughnessMap: rC ? configureTexture(rC, { srgb: false, repeat: true, anisotropy: 4 }) : null,
   };
 }
 
@@ -826,10 +855,14 @@ export function setWindowTileUV(geo, tileIndex = 0) {
  *  - Tile 2: arched leaded stained-glass pane
  *  - Tile 3: frosted attic mullion pane
  */
-export function createWindowTexture() {
+export function createWindowTexture({ mobile = false } = {}) {
+  const outSize = mobile ? 256 : 512;
   const S = 512;
   const Q = 256;
-  const { canvas, ctx } = makeCanvas(S);
+  const { canvas, ctx } = makeCanvas(outSize);
+  if (outSize !== S) {
+    ctx.scale(outSize / S, outSize / S);
+  }
 
   const drawBaseWarm = (ox, oy, brightCenterY = 0.62) => {
     const bg = ctx.createRadialGradient(
@@ -1002,16 +1035,20 @@ export function createWindowTexture() {
     drawBorder(ox, oy, 18);
   }
 
-  return configureTexture(canvas, { srgb: true, repeat: false, anisotropy: 4 });
+  return configureTexture(canvas, { srgb: true, repeat: false, anisotropy: mobile ? 1 : 4 });
 }
 
 /**
  * 128x128 soft radial smoke puff sprite for chimney wisps.
  */
-export function createSmokeTexture() {
+export function createSmokeTexture({ mobile = false } = {}) {
+  const outSize = mobile ? 64 : 128;
   const S = 128;
-  const { canvas, ctx } = makeCanvas(S);
-  ctx.clearRect(0, 0, S, S);
+  const { canvas, ctx } = makeCanvas(outSize);
+  ctx.clearRect(0, 0, outSize, outSize);
+  if (outSize !== S) {
+    ctx.scale(outSize / S, outSize / S);
+  }
 
   const lobes = [
     [64, 64, 54, 0.46],
@@ -1030,7 +1067,7 @@ export function createSmokeTexture() {
     ctx.fill();
   }
 
-  return configureTexture(canvas, { srgb: true, repeat: false, anisotropy: 2 });
+  return configureTexture(canvas, { srgb: true, repeat: false, anisotropy: mobile ? 1 : 2 });
 }
 
 /**

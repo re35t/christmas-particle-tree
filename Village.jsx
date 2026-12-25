@@ -18,10 +18,15 @@ import {
   disposeGeometryBundle,
 } from "./villageGeometry";
 
+const isMobile =
+  typeof navigator !== "undefined" &&
+  (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+    (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches));
+
 const BULB_VERTEX = /* glsl */ `
   void main() {
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = clamp(72.0 / gl_Position.w, 3.5, 42.0);
+    gl_PointSize = clamp(72.0 / max(0.1, gl_Position.w), 3.5, 42.0);
   }
 `;
 
@@ -52,7 +57,7 @@ const SMOKE_VERTEX = /* glsl */ `
     vec4 mvPos = modelViewMatrix * vec4(worldPos, 1.0);
 
     float fadeIn = min(1.0, life * 4.5);
-    float fadeOut = pow(1.0 - life, 1.35);
+    float fadeOut = pow(max(0.0001, 1.0 - life), 1.35);
     vAlpha = fadeIn * fadeOut * aMeta.z;
 
     float sz = aExtra.x + life * 0.125;
@@ -112,20 +117,22 @@ function buildSmokeGeometry(emitters, wispsPerChimney = 9) {
 }
 
 function buildVillage() {
-  const { geometries, aoPools, lightPools, smokeEmitters } = buildVillageGeometry(2424);
+  const mobile = isMobile;
+  const { geometries, aoPools, lightPools, smokeEmitters } = buildVillageGeometry(2424, { mobile });
 
   const groundTex = createGroundTextures({
     terrainHeight,
     aoPools,
     lightPools,
     seed: 2424,
+    mobile,
   });
-  const wallTex = createWallTextures(3101);
-  const snowTex = createSnowTextures(4202);
-  const stoneTex = createStoneTextures(5303);
-  const roofTex = createRoofTextures(6404);
-  const windowTex = createWindowTexture();
-  const smokeTex = createSmokeTexture();
+  const wallTex = createWallTextures(3101, { mobile });
+  const snowTex = createSnowTextures(4202, { mobile });
+  const stoneTex = createStoneTextures(5303, { mobile });
+  const roofTex = createRoofTextures(6404, { mobile });
+  const windowTex = createWindowTexture({ mobile });
+  const smokeTex = createSmokeTexture({ mobile });
 
   const textures = {
     groundTex,
@@ -137,126 +144,201 @@ function buildVillage() {
     smokeTex,
   };
 
-  // Materials: roughness = 1.0 whenever roughnessMap encodes target roughness directly.
-  const materials = {
-    terrain: new T.MeshStandardMaterial({
-      map: groundTex.albedoMap,
-      normalMap: groundTex.normalMap,
-      normalScale: new T.Vector2(1.15, 1.15),
-      roughnessMap: groundTex.roughnessMap,
-      roughness: 1.0,
-      metalness: 0.05,
-      emissive: new T.Color("#ffffff"),
-      emissiveMap: groundTex.emissiveMap,
-      emissiveIntensity: 0.82,
-      transparent: true,
-    }),
-    walls: new T.MeshStandardMaterial({
-      vertexColors: true,
-      map: wallTex.albedoMap,
-      normalMap: wallTex.normalMap,
-      normalScale: new T.Vector2(0.95, 0.95),
-      roughnessMap: wallTex.roughnessMap,
-      roughness: 1.0,
-      metalness: 0.02,
-    }),
-    stone: new T.MeshStandardMaterial({
-      vertexColors: true,
-      map: stoneTex.albedoMap,
-      normalMap: stoneTex.normalMap,
-      normalScale: new T.Vector2(1.2, 1.2),
-      roughnessMap: stoneTex.roughnessMap,
-      roughness: 1.0,
-      metalness: 0.05,
-    }),
-    darkWoodRoof: new T.MeshStandardMaterial({
-      vertexColors: true,
-      map: roofTex.albedoMap,
-      normalMap: roofTex.normalMap,
-      normalScale: new T.Vector2(1.1, 1.1),
-      roughnessMap: roofTex.roughnessMap,
-      roughness: 1.0,
-      metalness: 0.08,
-    }),
-    snowBlanket: new T.MeshStandardMaterial({
-      vertexColors: true,
-      normalMap: snowTex.normalMap,
-      normalScale: new T.Vector2(0.9, 0.9),
-      roughnessMap: snowTex.roughnessMap,
-      roughness: 1.0,
-      metalness: 0.04,
-    }),
-    pineFoliage: new T.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.88,
-      metalness: 0.0,
-    }),
-    pineSnow: new T.MeshStandardMaterial({
-      vertexColors: true,
-      normalMap: snowTex.normalMap,
-      normalScale: new T.Vector2(0.85, 0.85),
-      roughnessMap: snowTex.roughnessMap,
-      roughness: 1.0,
-      metalness: 0.03,
-    }),
-    iron: new T.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.45,
-      metalness: 0.68,
-    }),
-    goldFinial: new T.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.28,
-      metalness: 0.84,
-      emissive: new T.Color("#d99e44"),
-      emissiveIntensity: 0.52,
-    }),
-    warmTrim: new T.MeshStandardMaterial({
-      vertexColors: true,
-      emissive: new T.Color("#d9823b"),
-      emissiveIntensity: 0.34,
-      roughness: 0.85,
-      metalness: 0.0,
-    }),
-    icicles: new T.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.18,
-      metalness: 0.1,
-      transparent: true,
-      opacity: 0.78,
-    }),
-    litWindows: new T.MeshBasicMaterial({
-      vertexColors: true,
-      map: windowTex,
-      fog: false,
-    }),
-    bulbs: new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      vertexShader: BULB_VERTEX,
-      fragmentShader: BULB_FRAGMENT,
-    }),
-    smoke: new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: {
-        uMap: { value: smokeTex },
-        uColor: { value: new T.Color("#8da0c8") },
-        uTime: { value: 0 },
-      },
-      vertexShader: SMOKE_VERTEX,
-      fragmentShader: SMOKE_FRAGMENT,
-    }),
-  };
+  // Mobile uses lightweight MeshLambertMaterial (no normalMap/roughnessMap/shadowMap)
+  // to stay well within iOS Safari WebKit shader compile & canvas memory limits.
+  const materials = mobile
+    ? {
+        terrain: new T.MeshLambertMaterial({
+          map: groundTex.albedoMap,
+          emissive: new T.Color("#ffffff"),
+          emissiveMap: groundTex.emissiveMap,
+          emissiveIntensity: 0.85,
+          transparent: true,
+        }),
+        walls: new T.MeshLambertMaterial({
+          vertexColors: true,
+          map: wallTex.albedoMap,
+        }),
+        stone: new T.MeshLambertMaterial({
+          vertexColors: true,
+          map: stoneTex.albedoMap,
+        }),
+        darkWoodRoof: new T.MeshLambertMaterial({
+          vertexColors: true,
+          map: roofTex.albedoMap,
+        }),
+        snowBlanket: new T.MeshLambertMaterial({
+          vertexColors: true,
+        }),
+        pineFoliage: new T.MeshLambertMaterial({
+          vertexColors: true,
+        }),
+        pineSnow: new T.MeshLambertMaterial({
+          vertexColors: true,
+        }),
+        iron: new T.MeshLambertMaterial({
+          vertexColors: true,
+        }),
+        goldFinial: new T.MeshLambertMaterial({
+          vertexColors: true,
+          emissive: new T.Color("#d99e44"),
+          emissiveIntensity: 0.52,
+        }),
+        warmTrim: new T.MeshLambertMaterial({
+          vertexColors: true,
+          emissive: new T.Color("#d9823b"),
+          emissiveIntensity: 0.36,
+        }),
+        icicles: new T.MeshLambertMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.78,
+        }),
+        litWindows: new T.MeshBasicMaterial({
+          vertexColors: true,
+          map: windowTex,
+          fog: false,
+        }),
+        bulbs: new T.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+          vertexShader: BULB_VERTEX,
+          fragmentShader: BULB_FRAGMENT,
+        }),
+        smoke: new T.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          uniforms: {
+            uMap: { value: smokeTex },
+            uColor: { value: new T.Color("#8da0c8") },
+            uTime: { value: 0 },
+          },
+          vertexShader: SMOKE_VERTEX,
+          fragmentShader: SMOKE_FRAGMENT,
+        }),
+      }
+    : {
+        // Desktop: roughness = 1.0 whenever roughnessMap encodes target roughness directly.
+        terrain: new T.MeshStandardMaterial({
+          map: groundTex.albedoMap,
+          normalMap: groundTex.normalMap,
+          normalScale: new T.Vector2(1.15, 1.15),
+          roughnessMap: groundTex.roughnessMap,
+          roughness: 1.0,
+          metalness: 0.05,
+          emissive: new T.Color("#ffffff"),
+          emissiveMap: groundTex.emissiveMap,
+          emissiveIntensity: 0.82,
+          transparent: true,
+        }),
+        walls: new T.MeshStandardMaterial({
+          vertexColors: true,
+          map: wallTex.albedoMap,
+          normalMap: wallTex.normalMap,
+          normalScale: new T.Vector2(0.95, 0.95),
+          roughnessMap: wallTex.roughnessMap,
+          roughness: 1.0,
+          metalness: 0.02,
+        }),
+        stone: new T.MeshStandardMaterial({
+          vertexColors: true,
+          map: stoneTex.albedoMap,
+          normalMap: stoneTex.normalMap,
+          normalScale: new T.Vector2(1.2, 1.2),
+          roughnessMap: stoneTex.roughnessMap,
+          roughness: 1.0,
+          metalness: 0.05,
+        }),
+        darkWoodRoof: new T.MeshStandardMaterial({
+          vertexColors: true,
+          map: roofTex.albedoMap,
+          normalMap: roofTex.normalMap,
+          normalScale: new T.Vector2(1.1, 1.1),
+          roughnessMap: roofTex.roughnessMap,
+          roughness: 1.0,
+          metalness: 0.08,
+        }),
+        snowBlanket: new T.MeshStandardMaterial({
+          vertexColors: true,
+          normalMap: snowTex.normalMap,
+          normalScale: new T.Vector2(0.9, 0.9),
+          roughnessMap: snowTex.roughnessMap,
+          roughness: 1.0,
+          metalness: 0.04,
+        }),
+        pineFoliage: new T.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.88,
+          metalness: 0.0,
+        }),
+        pineSnow: new T.MeshStandardMaterial({
+          vertexColors: true,
+          normalMap: snowTex.normalMap,
+          normalScale: new T.Vector2(0.85, 0.85),
+          roughnessMap: snowTex.roughnessMap,
+          roughness: 1.0,
+          metalness: 0.03,
+        }),
+        iron: new T.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.45,
+          metalness: 0.68,
+        }),
+        goldFinial: new T.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.28,
+          metalness: 0.84,
+          emissive: new T.Color("#d99e44"),
+          emissiveIntensity: 0.52,
+        }),
+        warmTrim: new T.MeshStandardMaterial({
+          vertexColors: true,
+          emissive: new T.Color("#d9823b"),
+          emissiveIntensity: 0.34,
+          roughness: 0.85,
+          metalness: 0.0,
+        }),
+        icicles: new T.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.18,
+          metalness: 0.1,
+          transparent: true,
+          opacity: 0.78,
+        }),
+        litWindows: new T.MeshBasicMaterial({
+          vertexColors: true,
+          map: windowTex,
+          fog: false,
+        }),
+        bulbs: new T.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+          vertexShader: BULB_VERTEX,
+          fragmentShader: BULB_FRAGMENT,
+        }),
+        smoke: new T.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          uniforms: {
+            uMap: { value: smokeTex },
+            uColor: { value: new T.Color("#8da0c8") },
+            uTime: { value: 0 },
+          },
+          vertexShader: SMOKE_VERTEX,
+          fragmentShader: SMOKE_FRAGMENT,
+        }),
+      };
 
-  const smokeGeo = buildSmokeGeometry(smokeEmitters, 9);
+  const smokeGeo = buildSmokeGeometry(smokeEmitters, mobile ? 5 : 9);
 
   return {
     geometries,
     textures,
     materials,
     smokeGeo,
+    mobile,
   };
 }
 
@@ -269,11 +351,13 @@ export default function Village() {
   );
   const shadowBakedRef = useRef(false);
 
-  // Bake directional shadow map once (static village geometry), restoring autoUpdate on unmount
+  // Bake directional shadow map once on desktop (skip on mobile to save GPU memory & stalls)
   useEffect(() => {
-    gl.shadowMap.autoUpdate = false;
-    gl.shadowMap.needsUpdate = true;
-    shadowBakedRef.current = false;
+    if (!bundle.mobile) {
+      gl.shadowMap.autoUpdate = false;
+      gl.shadowMap.needsUpdate = true;
+      shadowBakedRef.current = false;
+    }
 
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const onChange = (e) => {
@@ -283,7 +367,7 @@ export default function Village() {
 
     return () => {
       mq.removeEventListener?.("change", onChange);
-      gl.shadowMap.autoUpdate = true;
+      if (!bundle.mobile) gl.shadowMap.autoUpdate = true;
       disposeGeometryBundle(bundle.geometries);
       bundle.smokeGeo.dispose();
       disposeTextureBundle(bundle.textures);
@@ -295,7 +379,7 @@ export default function Village() {
 
   useFrame((_, delta) => {
     // Guarantee shadow map bakes after all meshes are mounted in the scene graph
-    if (!shadowBakedRef.current) {
+    if (!bundle.mobile && !shadowBakedRef.current) {
       shadowBakedRef.current = true;
       gl.shadowMap.needsUpdate = true;
     }
@@ -303,7 +387,7 @@ export default function Village() {
     bundle.materials.smoke.uniforms.uTime.value += Math.min(delta, 0.05);
   });
 
-  const { geometries, materials, smokeGeo } = bundle;
+  const { geometries, materials, smokeGeo, mobile } = bundle;
 
   return (
     <>
@@ -314,7 +398,7 @@ export default function Village() {
           position={[-4, 6, 1]}
           intensity={2.18}
           color="#b0c6ff"
-          castShadow
+          castShadow={!mobile}
           shadow-mapSize={[1024, 1024]}
           shadow-camera-left={-4.6}
           shadow-camera-right={4.6}
@@ -326,21 +410,21 @@ export default function Village() {
           shadow-normalBias={0.025}
         />
 
-        {/* Displaced snow & cobblestone plaza terrain (receives baked static shadow map) */}
+        {/* Displaced snow & cobblestone plaza terrain */}
         <mesh
           geometry={geometries.terrain}
           material={materials.terrain}
-          receiveShadow
+          receiveShadow={!mobile}
           renderOrder={-1}
         />
 
-        {/* Major architectural & spruce meshes (cast + receive static shadow map) */}
-        <mesh geometry={geometries.walls} material={materials.walls} castShadow receiveShadow />
-        <mesh geometry={geometries.stone} material={materials.stone} castShadow receiveShadow />
-        <mesh geometry={geometries.darkWoodRoof} material={materials.darkWoodRoof} castShadow receiveShadow />
-        <mesh geometry={geometries.snowBlanket} material={materials.snowBlanket} castShadow receiveShadow />
-        <mesh geometry={geometries.pineFoliage} material={materials.pineFoliage} castShadow receiveShadow />
-        <mesh geometry={geometries.pineSnow} material={materials.pineSnow} castShadow receiveShadow />
+        {/* Major architectural & spruce meshes */}
+        <mesh geometry={geometries.walls} material={materials.walls} castShadow={!mobile} receiveShadow={!mobile} />
+        <mesh geometry={geometries.stone} material={materials.stone} castShadow={!mobile} receiveShadow={!mobile} />
+        <mesh geometry={geometries.darkWoodRoof} material={materials.darkWoodRoof} castShadow={!mobile} receiveShadow={!mobile} />
+        <mesh geometry={geometries.snowBlanket} material={materials.snowBlanket} castShadow={!mobile} receiveShadow={!mobile} />
+        <mesh geometry={geometries.pineFoliage} material={materials.pineFoliage} castShadow={!mobile} receiveShadow={!mobile} />
+        <mesh geometry={geometries.pineSnow} material={materials.pineSnow} castShadow={!mobile} receiveShadow={!mobile} />
 
         {/* Small detail meshes (excluded from shadow caster pass for speed) */}
         <mesh geometry={geometries.iron} material={materials.iron} />
